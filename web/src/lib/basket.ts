@@ -43,7 +43,8 @@ export function splitAmount(usd: number, w: Weights): Record<string, number> {
 /** Tokens of a stock that can be traded: they have a Solana pool. */
 /** Ondo's tokens have no AMM pool; market makers quote them through Jupiter's RFQ (JupiterZ). */
 export const rfqOnly = (k: Token) => k.issuer === 'Ondo';
-export const canTrade = (k: Token) => (!!k.pool && (k.liq ?? 0) > 0) || (rfqOnly(k) && (k.v24 ?? 0) > 0);
+/** Mints that start new accounts frozen (issuer-approved wallets) or are paused cannot be bought. */
+export const canTrade = (k: Token) => !k.blocked && ((!!k.pool && (k.liq ?? 0) > 0) || (rfqOnly(k) && (k.v24 ?? 0) > 0));
 export const tradable = (s: Stock) => s.tokens.filter(canTrade);
 
 /** Shares bought for `raw` on-chain units of a token, honouring its scaled-UI multiplier. */

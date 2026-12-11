@@ -96,13 +96,17 @@ for (let i = 0; i < mints.length; i += 100) {
   res.value.forEach((acc, k) => {
     const info = acc?.data?.parsed?.info;
     if (!info) return;
-    const ext = (info.extensions ?? []).find((e) => e.extension === 'scaledUiAmountConfig')?.state;
+    const of = (name) => (info.extensions ?? []).find((e) => e.extension === name)?.state;
+    const ext = of('scaledUiAmountConfig');
+    // A mint whose new accounts start frozen only reaches issuer-approved wallets; a paused one
+    // cannot move at all. Either way a normal wallet cannot buy it.
+    const blocked = of('defaultAccountState')?.accountState === 'frozen' ? 'approved wallets only' : of('pausableConfig')?.paused ? 'transfers paused' : null;
     let mult = 1;
     if (ext) {
       const now = Date.now() / 1000;
       mult = Number(ext.newMultiplierEffectiveTimestamp) && now >= Number(ext.newMultiplierEffectiveTimestamp) ? Number(ext.newMultiplier) : Number(ext.multiplier);
     }
-    chain[chunk[k]] = { dec: info.decimals, mult: mult || 1, program: acc.owner };
+    chain[chunk[k]] = { dec: info.decimals, mult: mult || 1, program: acc.owner, blocked };
   });
 }
 
@@ -119,6 +123,7 @@ for (const c of keep) {
     mint: c.mint, dec: ch.dec ?? g.dec ?? 0, mult: round(ch.mult ?? 1, 12),
     p: round(m.current_price), v24: round(m.total_volume, 4), liq: round(g.liq, 4), pool: g.pool ?? null, dex: g.dex ?? null,
     ...(cgUnit(UNITS[c.mint]) === 'token' ? { cgUnit: 'token' } : {}),
+    ...(ch.blocked ? { blocked: ch.blocked } : {}),
     _ch24: m.price_change_percentage_24h, _name: m.name, _img: m.image,
   });
 }

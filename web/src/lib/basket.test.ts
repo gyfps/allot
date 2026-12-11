@@ -196,3 +196,12 @@ describe('CoinGecko unit (per share or per token)', () => {
     expect(cgPerShare(104.48, 1.0203)).toBe(104.48);
   });
 });
+
+describe('mint controls', () => {
+  const k = (o: object) => ({ id: 'x', issuer: 'xStocks', sym: 'X', mint: 'm', dec: 8, mult: 1, p: 1, v24: 1e6, liq: 1e6, pool: 'p', dex: null, ...o }) as never;
+  it('skips tokens a normal wallet cannot receive', () => {
+    expect(canTrade(k({}))).toBe(true);
+    expect(canTrade(k({ blocked: 'approved wallets only' }))).toBe(false);
+    expect(canTrade(k({ blocked: 'transfers paused' }))).toBe(false);
+  });
+});

@@ -35,7 +35,7 @@ async function out(inputMint, outputMint, amount) {
 const P = await readJson('data/premiums.json', { series: {} });
 P.units ??= {};
 const ts = Math.floor(Date.now() / 1000);
-const canTrade = (k) => (k.pool && k.liq > 0) || (k.issuer === 'Ondo' && k.v24 > 0); // same rule as the app
+const canTrade = (k) => !k.blocked && ((k.pool && k.liq > 0) || (k.issuer === 'Ondo' && k.v24 > 0)); // same rule as the app
 let n = 0;
 for (const s of U.stocks) {
   // 1. Real fills, in dollars per share: buy $100, and sell about $100 worth.

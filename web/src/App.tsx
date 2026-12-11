@@ -375,7 +375,7 @@ function LegsTable({ tickers, byT, norm, weights, color, legOf, refOf, onWeight,
                     const dead = !canTrade(k) || (l && !opt);
                     return (
                       <span key={k.mint} className={`iss ${best?.token.mint === k.mint ? 'pick' : ''} ${dead ? 'dead' : ''}`}
-                        title={`${k.sym} by ${k.issuer}${k.liq ? ` · pool ${usdShort(k.liq)}` : rfqOnly(k) ? ' · quoted by market makers (RFQ)' : ' · no pool'}${opt ? ` · ${pctBps(opt.premiumBps)} via ${opt.route}` : ''}`}>
+                        title={`${k.sym} by ${k.issuer}${k.blocked ? ` · ${k.blocked}` : k.liq ? ` · pool ${usdShort(k.liq)}` : rfqOnly(k) ? ' · quoted by market makers (RFQ)' : ' · no pool'}${opt ? ` · ${pctBps(opt.premiumBps)} via ${opt.route}` : ''}`}>
                         {k.issuer}{opt && best?.token.mint !== k.mint ? ` ${pctBps(opt.premiumBps, 1)}` : ''}
                       </span>
                     );

@@ -13,6 +13,8 @@ export interface Token {
   p: number | null;      // CoinGecko price, USD (per share, or per token when cgUnit is 'token')
   /** 'token' when CoinGecko quotes this token per on-chain token rather than per share (learned hourly). */
   cgUnit?: 'token';
+  /** Set when a normal wallet cannot buy it: new accounts start frozen, or transfers are paused. */
+  blocked?: 'approved wallets only' | 'transfers paused';
   v24: number | null;    // CoinGecko 24h volume, USD
   liq: number | null;    // GeckoTerminal top-pool reserve, USD
   pool: string | null;   // top pool address
