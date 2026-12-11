@@ -88,6 +88,17 @@ export default function App() {
           out.push(leg);
           setLegs(tickers.map((x) => out.find((l) => l.stock.t === x)).filter((l): l is Leg => !!l));
         });
+        // Legs Jupiter did not answer for (rate limit, network): try them again, twice at most.
+        const busy = (l: Leg) => !l.best && l.errors.length > 0 && l.errors.every((e) => /Jupiter (429|5\d\d)|fetch|network/i.test(e.error));
+        for (let round = 0; round < 2 && !ctl.signal.aborted && out.some(busy); round++) {
+          await new Promise((r) => setTimeout(r, 4000));
+          for (const l of out.filter(busy)) {
+            if (ctl.signal.aborted) return;
+            const again = await priceLeg(l.stock, l.usd, l.ref, pay, sol, guard, ctl.signal);
+            out[out.indexOf(l)] = again;
+            setLegs(tickers.map((x) => out.find((y) => y.stock.t === x)).filter((y): y is Leg => !!y));
+          }
+        }
         if (ctl.signal.aborted) return;
         setPricedAt(Date.now());
       } catch (e) {

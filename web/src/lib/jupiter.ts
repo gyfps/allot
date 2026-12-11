@@ -50,8 +50,8 @@ export async function order(inputMint: string, outputMint: string, amount: bigin
       break;
     } catch (e) {
       const transient = /Jupiter (429|5\d\d)|fetch|network/i.test((e as Error).message);
-      if (signal?.aborted || !transient || i >= 2) throw e;
-      await new Promise((r) => setTimeout(r, 1200 * 2 ** i));
+      if (signal?.aborted || !transient || i >= 3) throw e;
+      await new Promise((r) => setTimeout(r, 1500 * 2 ** i + Math.random() * 500));
     }
   }
   if (!o) throw new Error("No route");
