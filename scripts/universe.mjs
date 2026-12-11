@@ -57,9 +57,16 @@ for (const c of cands) {
   }
 }
 
-console.log('GeckoTerminal pools…');
+// Most of these coins never trade. Keep the ones with a market: some 24h volume on CoinGecko,
+// or any xStocks token (the deepest issuer on Solana), then look up pools only for those.
+const live = cands.filter((c) => mk[c.id]?.current_price && ((mk[c.id].total_volume ?? 0) >= 1000 || c.issuer === 'xStocks'));
+const liveT = new Set(live.map((c) => c.t).filter(Boolean));
+const keep = cands.filter((c) => c.t && liveT.has(c.t) && mk[c.id]?.current_price);
+console.log(`${keep.length} tokens across ${liveT.size} stocks have a market`);
+
+console.log('pools…');
 const gt = {};
-const mints = cands.map((c) => c.mint);
+const mints = keep.map((c) => c.mint);
 for (let i = 0; i < mints.length; i += 30) {
   const chunk = mints.slice(i, i + 30);
   try {
@@ -77,7 +84,7 @@ for (let i = 0; i < mints.length; i += 30) {
       };
     }
   } catch (e) { console.warn('  GT', e.message); }
-  await sleep(2200); // GeckoTerminal public limit: 30 calls/min
+  if (GT.includes('geckoterminal')) await sleep(2500); // GeckoTerminal public limit: 30 calls/min
 }
 
 console.log('mint accounts…');
@@ -99,7 +106,7 @@ for (let i = 0; i < mints.length; i += 100) {
 }
 
 const groups = {};
-for (const c of cands) {
+for (const c of keep) {
   const m = mk[c.id];
   if (!c.t || !m || !m.current_price) continue;
   const g = gt[c.mint] ?? {};

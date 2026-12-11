@@ -35,6 +35,7 @@ let lastCg = 0;
 /** GET with retries; CoinGecko calls are paced to the plan's rate limit. */
 export async function get(url, { tries = 6 } = {}) {
   const isCg = url.startsWith(PLAN.base);
+  const isGt = url.startsWith('https://api.geckoterminal.com');
   for (let i = 0; i < tries; i++) {
     if (isCg) {
       const wait = lastCg + PLAN.pace - Date.now();
@@ -45,7 +46,7 @@ export async function get(url, { tries = 6 } = {}) {
       .catch((e) => ({ ok: false, status: 0, e }));
     if (res.ok) return res.json();
     if (res.status === 400 || res.status === 404) throw new Error(`${res.status} ${url.slice(0, 100)}`);
-    const wait = res.status === 429 ? 20_000 * (i + 1) : 2_000 * (i + 1);
+    const wait = res.status === 429 ? (isGt ? 30_000 : 20_000) * (i + 1) : 2_000 * (i + 1);
     console.warn(`  ${res.status} ${url.slice(0, 100)} – retry in ${wait / 1000}s`);
     await sleep(wait);
   }
@@ -53,7 +54,9 @@ export async function get(url, { tries = 6 } = {}) {
 }
 
 export const CG = PLAN.base;
-export const GT = 'https://api.geckoterminal.com/api/v2';
+// On-chain data: through the keyed CoinGecko API when there is a key (same data, higher limits),
+// otherwise GeckoTerminal's public API.
+export const GT = PLAN.name === 'keyless' ? 'https://api.geckoterminal.com/api/v2' : `${PLAN.base}/onchain`;
 export const JUP = 'https://lite-api.jup.ag/ultra/v1';
 export const RPC = process.env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
 export const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
