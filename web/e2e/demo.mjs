@@ -157,11 +157,10 @@ await page.getByRole('button', { name: 'Your portfolio' }).click();
 await page.getByText(/tokenized stocks ·/).waitFor({ timeout: 60_000 }); await wait(2500);
 await cap('Your portfolio: every tokenized stock in the wallet, at CoinGecko prices, and how far it <b>drifted</b> from your basket.');
 await wait(7000);
-await page.getByRole('button', { name: 'Equal weight' }).click(); await wait(600);
 const price = page.getByRole('button', { name: 'Price the trades' });
 if (await price.count()) {
   await price.click();
-  await cap('One click prices the trades that bring it back: <b>sells first</b>, then buys with the proceeds.');
+  await cap('One click prices the trades that bring it back to the basket: <b>sells first</b>, then buys with what they raise.');
   await page.getByRole('button', { name: /Sell|Buy/ }).first().waitFor({ timeout: 120_000 }).catch(() => {});
   await wait(7000);
 }
@@ -189,14 +188,16 @@ await mkdir(`${out}/caps`, { recursive: true });
 const band = await browser.newPage({ viewport: { width: 1920, height: 180 }, deviceScaleFactor: 1 });
 await band.setContent(`<html><head><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@500;600&display=block" rel="stylesheet"><style>
   html,body{margin:0;width:1920px;height:180px;background:#0E1726;overflow:hidden}
-  div{height:180px;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 160px;box-sizing:border-box;
-    color:#fff;font:500 38px/1.3 'IBM Plex Sans',sans-serif;text-wrap:balance}
+  div{height:180px;display:flex;align-items:center;justify-content:center;padding:0 160px;box-sizing:border-box}
+  span{display:block;text-align:center;color:#fff;font:500 38px/1.3 'IBM Plex Sans',sans-serif;text-wrap:balance}
   b{color:#7EE0B5;font-weight:600}
-</style></head><body><div id="c"></div></body></html>`);
+</style></head><body><div><span id="c"></span></div></body></html>`);
 await band.evaluate(() => document.fonts.ready);
 const t0c = frames[0] ?? stop;
 const capLines = [];
-const timeline = [[t0c, null], ...captions.filter(([t]) => t >= t0c), [stop, null]];
+// A caption set just before the first frame arrived counts from the first frame.
+const before = captions.filter(([t]) => t < t0c).at(-1);
+const timeline = [[t0c, before ? before[1] : null], ...captions.filter(([t]) => t >= t0c), [stop, null]];
 for (let i = 0; i < timeline.length - 1; i++) {
   const [t, html] = timeline[i];
   const d = timeline[i + 1][0] - t;
