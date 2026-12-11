@@ -7,7 +7,7 @@ import {
 import { loadHistory, loadPremiums, loadUniverse, livePrices } from './lib/data';
 import { ago, COLORS, pct, pctBps, tone, usd, usdShort } from './lib/format';
 import { basketSessionCost } from './lib/insight';
-import { priceLeg, type Leg, type Pay } from './lib/pricing';
+import { pool, priceLeg, refPrice, type Leg, type Pay } from './lib/pricing';
 import { nextOpen, session, SESSION_LABEL, isRegular } from './lib/session';
 import type { History, Premiums, Stock, Universe } from './lib/types';
 import { connect, disconnect, onWallets, short, type Connected } from './lib/wallet';
@@ -62,16 +62,8 @@ export default function App() {
   const color = (t: string) => COLORS[Math.max(0, tickers.indexOf(t)) % COLORS.length];
   const sess = session(now);
 
-  // Live CoinGecko reference for the basket (median across issuers, like the data job).
-  const ref = (s: Stock) => {
-    const ps = s.tokens.map((k) => refs[k.id]).filter((x): x is number => !!x).sort((a, b) => a - b);
-    if (!ps.length) return s.ref;
-    const m = ps.length >> 1;
-    const med = ps.length % 2 ? ps[m] : (ps[m - 1] + ps[m]) / 2;
-    const ok = ps.filter((p) => Math.abs(p / med - 1) < 0.25);
-    const m2 = ok.length >> 1;
-    return ok.length % 2 ? ok[m2] : (ok[m2 - 1] + ok[m2]) / 2;
-  };
+  // Live CoinGecko reference for a stock: median of its issuers' prices, like the data job.
+  const ref = (s: Stock, live: Record<string, number> = refs) => refPrice(s, live);
 
   // Re-price whenever the basket, amount or currency changes (debounced; the previous run is cancelled).
   const run = useRef<AbortController | null>(null);
@@ -89,16 +81,14 @@ export default function App() {
         const sol = live.solana ?? U.sol;
         const split = splitAmount(amount, norm);
         const out: Leg[] = [];
-        for (const t of tickers) {
+        await pool(tickers, 2, async (t) => {
           const s = byT[t];
-          const r = (() => {
-            const ps = s.tokens.map((k) => live[k.id]).filter(Boolean).sort((a, b) => a - b);
-            return ps.length ? ps[ps.length >> 1] : s.ref;
-          })();
-          out.push(await priceLeg(s, split[t], r, pay, sol, guard, ctl.signal));
+          const leg = await priceLeg(s, split[t], ref(s, live), pay, sol, guard, ctl.signal);
           if (ctl.signal.aborted) return;
-          setLegs([...out]);
-        }
+          out.push(leg);
+          setLegs(tickers.map((x) => out.find((l) => l.stock.t === x)).filter((l): l is Leg => !!l));
+        });
+        if (ctl.signal.aborted) return;
         setPricedAt(Date.now());
       } catch (e) {
         if (!ctl.signal.aborted) setPriceErr((e as Error).message);
@@ -164,7 +154,7 @@ export default function App() {
                     ))}
                   </div>
                   <Allocation tickers={tickers} norm={norm} color={color} legOf={legOf} />
-                  <LegsTable tickers={tickers} byT={byT} norm={norm} weights={weights} color={color} legOf={legOf} refOf={ref}
+                  <LegsTable tickers={tickers} byT={byT} norm={norm} weights={weights} color={color} legOf={legOf} refOf={(s) => ref(s)}
                     onWeight={(t, v) => { setPreset(''); setWeights({ ...weights, [t]: v }); }}
                     onRemove={(t) => { setPreset(''); const w = { ...weights }; delete w[t]; setWeights(w); }} />
                   <AddStock stocks={U.stocks} have={tickers} onAdd={(t) => {

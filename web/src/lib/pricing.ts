@@ -23,6 +23,22 @@ export interface Leg {
   verdict: Verdict;
 }
 
+const median = (xs: number[]) => {
+  const s = [...xs].sort((a, b) => a - b), m = s.length >> 1;
+  return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null;
+};
+
+/**
+ * The stock's CoinGecko reference: the median of its issuers' live CoinGecko prices, ignoring any
+ * more than 25% away from the rest (a stale market). Falls back to the data job's value.
+ */
+export function refPrice(s: Stock, live: Record<string, number>): number | null {
+  const ps = s.tokens.map((k) => live[k.id]).filter((x): x is number => !!x);
+  const m0 = median(ps);
+  if (m0 == null) return s.ref;
+  return median(ps.filter((p) => Math.abs(p / m0 - 1) < 0.25));
+}
+
 /** Input amount in on-chain units for a dollar amount. */
 export function inputRaw(usd: number, pay: Pay, solUsd: number | null): bigint {
   if (pay === 'USDC') return BigInt(Math.floor(usd * 1e6));

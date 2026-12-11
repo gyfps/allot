@@ -13,14 +13,21 @@ export const loadUniverse = () => load<Universe>('universe.json');
 export const loadPremiums = () => load<Premiums>('premiums.json');
 export const loadHistory = () => load<History>('history.json');
 
-/** Live CoinGecko prices for a set of coin ids (keyless public API, called from the browser). */
+const cache: Record<string, { p: number; at: number }> = {};
+const TTL = 60_000;
+
+/**
+ * Live CoinGecko prices for a set of coin ids (keyless public API, called from the browser).
+ * Prices are cached for a minute so editing a basket does not hit the rate limit.
+ */
 export async function livePrices(ids: string[]): Promise<Record<string, number>> {
-  const out: Record<string, number> = {};
-  for (let i = 0; i < ids.length; i += 100) {
-    const r = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids.slice(i, i + 100).join(',')}&vs_currencies=usd`);
+  const now = Date.now();
+  const need = [...new Set(ids)].filter((id) => !cache[id] || now - cache[id].at > TTL);
+  for (let i = 0; i < need.length; i += 100) {
+    const r = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${need.slice(i, i + 100).join(',')}&vs_currencies=usd`);
     if (!r.ok) throw new Error(`CoinGecko ${r.status}`);
     const j: Record<string, { usd?: number }> = await r.json();
-    for (const [k, v] of Object.entries(j)) if (v.usd) out[k] = v.usd;
+    for (const [k, v] of Object.entries(j)) if (v.usd) cache[k] = { p: v.usd, at: now };
   }
-  return out;
+  return Object.fromEntries(ids.filter((id) => cache[id]).map((id) => [id, cache[id].p]));
 }
