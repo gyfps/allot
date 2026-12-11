@@ -142,6 +142,7 @@ if (await page.getByText('What the hourly check sees').count()) {
 }
 
 mark('buy');
+await cap('Buying: the Magnificent 7 for <b>$150</b>, from a real mainnet wallet that holds $200 USDC.');
 await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' })); await wait(500);
 await page.getByRole('button', { name: 'Magnificent 7' }).click();
 await amount.click(); await amount.fill(''); await amount.pressSequentially('150', { delay: 120 });
@@ -151,12 +152,12 @@ await wait(1200);
 await ring('.order .btn.primary.big, .btn.primary.big');
 await cap('Connect any Solana wallet. All seven buys go to the wallet as <b>one approval</b>.');
 await wait(3500);
+await cap('Fresh quotes, re-checked against CoinGecko, then <b>every transaction in one prompt</b>. (This demo wallet declines; a real one sends them through Jupiter.)');
 await page.getByRole('button', { name: /^Buy \d/ }).click();
-await wait(4000);
+await page.waitForFunction(() => window.__signRequests, null, { timeout: 20_000 }).catch(() => {});
 const n = await page.evaluate(() => window.__signRequests ?? 0);
 log.push(`sign requests: ${n}`);
-await cap(`Fresh quotes, re-checked against CoinGecko, then <b>${n || 'all'} transactions in one prompt</b>. (This demo wallet declines; a real one sends them through Jupiter.)`);
-await wait(6500);
+await wait(7000);
 
 mark('portfolio');
 await ring(null); await cap(null);
