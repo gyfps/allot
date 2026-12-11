@@ -23,6 +23,8 @@ export interface SurveySummary {
   openMedian: number | null;   // across all runs: $100 buy premium while the US market is open
   closedMedian: number | null; // ... and while it is closed
   runs: number;
+  openRuns: number;
+  closedRuns: number;
 }
 
 export function summarizeSurvey(U: Universe | null, P: Premiums | null): SurveySummary | null {
@@ -54,18 +56,22 @@ export function summarizeSurvey(U: Universe | null, P: Premiums | null): SurveyS
     }
   }
   const open: number[] = [], closed: number[] = [];
-  const runs = new Set<number>();
+  const runs = new Set<number>(), openRuns = new Set<number>(), closedRuns = new Set<number>();
   for (const [, s] of series) for (const [t, b] of s) {
-    runs.add(Math.round(t / 600));
+    const run = Math.round(t / 1800);
+    const isOpen = session(new Date(t * 1000)) === 'open';
+    runs.add(run); (isOpen ? openRuns : closedRuns).add(run);
     if (b == null || Math.abs(b) >= 500) continue;
-    (session(new Date(t * 1000)) === 'open' ? open : closed).push(b);
+    (isOpen ? open : closed).push(b);
   }
+  // A comparison needs a few runs on each side, not one run near the close.
+  const enough = openRuns.size >= 3 && closedRuns.size >= 3;
   const units = Object.values(P.units ?? {});
   return {
     at, tokens: buys.length, buyMedian: q(buys, 0.5), sellMedian: q(sells, 0.5),
     gapStocks: gaps.length, gapMedian: q(gaps, 0.5), gapP75: q(gaps, 0.75), widest,
     perToken: units.filter(([s, t]) => t > s).length, multTokens: units.length,
-    openMedian: open.length >= 50 ? q(open, 0.5) : null, closedMedian: closed.length >= 50 ? q(closed, 0.5) : null,
-    runs: runs.size,
+    openMedian: enough ? q(open, 0.5) : null, closedMedian: enough ? q(closed, 0.5) : null,
+    runs: runs.size, openRuns: openRuns.size, closedRuns: closedRuns.size,
   };
 }

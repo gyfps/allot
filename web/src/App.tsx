@@ -517,8 +517,8 @@ function SurveyPanel({ U, P }: { U: Universe | null; P: Premiums | null }) {
         </dd>
         <dt>Wall Street closed vs open</dt>
         <dd>{s.openMedian != null && s.closedMedian != null
-          ? <>Median $100 buy: <b>{pctBps(s.closedMedian)}</b> while closed, <b>{pctBps(s.openMedian)}</b> while open ({s.runs} hourly runs).</>
-          : <>Being measured: {s.runs} hourly run{s.runs === 1 ? '' : 's'} so far; the comparison appears once both sessions are covered.</>}
+          ? <>Median $100 buy: <b>{pctBps(s.closedMedian)}</b> while closed, <b>{pctBps(s.openMedian)}</b> while open ({s.closedRuns} and {s.openRuns} hourly runs).</>
+          : <>Being measured: {s.closedRuns} run{s.closedRuns === 1 ? '' : 's'} while closed and {s.openRuns} while open so far. The comparison appears once each side has three.</>}
         </dd>
         <dt>CoinGecko's unit</dt>
         <dd>{s.perToken} of {s.multTokens} dividend-multiplier tokens are quoted per token rather than per share on CoinGecko. Allot learns which from real fills and converts them before comparing.</dd>

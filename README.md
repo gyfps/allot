@@ -19,8 +19,9 @@ It also shows what the market is doing: an hourly check of real Jupiter quotes a
 | ![Basket](docs/01-mag7.png) | ![Portfolio](docs/07-rebalance.png) |
 | **Chips for $25,000:** bigger legs, the guard, the cost over fair | **One year back-test** from CoinGecko daily closes, against SPY |
 | ![Order](docs/03-25k.png) | ![Back-test](docs/04-backtest.png) |
+| **The hourly check:** every token quoted on Jupiter against CoinGecko | **On a phone** |
+| ![Hourly check](docs/04b-survey.png) | <img src="docs/08-mobile.png" width="270" alt="Allot on a phone"> |
 
-<p align="center"><img src="docs/08-mobile.png" width="270" alt="Allot on a phone"></p>
 
 ## For judges: try it in two minutes
 
