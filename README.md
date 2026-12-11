@@ -1,1 +1,103 @@
 # Allot
+
+**Buy a basket of US stocks on Solana at fair prices, and keep it balanced.**
+
+Live app: **https://gyfps.github.io/allot/** · Demo video: _(link)_ · Built for the CoinGecko × Superteam *Long Tail* hackathon, Trading & Financial Markets track.
+
+Apple, NVIDIA, the S&P 500 and 250 more US stocks and ETFs now trade on Solana as tokens, but each one comes from three or four issuers (xStocks, Ondo, Backpack, Remora), each with its own market, depth and premium. Buying "a bit of the Magnificent 7" means seven swaps, seven guesses about which token is cheapest, and no idea whether you paid a fair price. Allot does it as one order:
+
+1. **Pick a basket.** Start from a set (Magnificent 7, Chips, Index core, Dividend payers, Crypto economy) or add any of the 258 stocks, and set weights. The allocation bar shows the mix.
+2. **Each leg is priced against every issuer.** For every stock, Allot asks Jupiter for a real quote on each issuer's token and keeps the cheapest price *per share* after fees and price impact.
+3. **Every price is checked against CoinGecko.** A leg more than 1.5% above CoinGecko's price, or moving its pool more than 1%, is held back and its money stays in your wallet. You see the whole order's cost over fair value before you sign.
+4. **One signature.** All legs go to the wallet in one prompt (Wallet Standard `signTransaction` with several transactions) and are executed through Jupiter. The receipt shows the price each leg got against CoinGecko.
+5. **Keep it balanced.** The portfolio tab reads every tokenized stock a wallet holds, values it at CoinGecko prices, shows how far it drifted from the basket, and prices the trades that bring it back (sells first, then buys with the proceeds and any new USDC).
+
+It also tells you **when** to buy: an hourly survey of real Jupiter quotes shows how much more the same trade costs while Wall Street is closed, and a backtest shows what the basket would have done against SPY over the past year.
+
+<!-- screenshots -->
+
+## For judges: try it in two minutes
+
+- Open the live app. The Magnificent 7 basket prices itself within a few seconds: look at the "Issuer used" column (the cheapest issuer per stock, with the others' premiums) and "Cost over fair" in the order panel.
+- Type `25000` as the amount, or switch to *Chips*: thin legs get held back, with the reason.
+- Open **Your portfolio → Open an example wallet**: a real Solana wallet holding 13 tokenized stocks, read-only, with its drift and the rebalancing trades priced live.
+- To buy for real you need a Solana wallet (Phantom, Solflare, Backpack, Jupiter) with USDC or SOL. Tokenized stocks are not offered to US persons; check your issuer's terms.
+
+## Are the numbers right?
+
+This is the track's question, so here is how each number is made.
+
+| Number | How it is computed |
+|---|---|
+| **Fair price** (CoinGecko reference) | The volume-weighted median of the stock's tokens' CoinGecko prices, ignoring any market more than 10% away from the rest. One thin or stale market cannot move it (the NVDA token from Remora trades 40% off; it is ignored). Refreshed live in the browser every minute. |
+| **Shares received** | Jupiter's `outAmount` in on-chain units, divided by 10^decimals, **times the token's scaled-UI multiplier**. xStocks and Ondo reinvest dividends through a Token-2022 multiplier (1.0038 for AAPLx, 1.027 for KOx today), so one token is more than one share. Ignoring it makes a fair trade look 0.4–2.7% expensive. The data job reads the multiplier from each mint on chain (`scaledUiAmountConfig`, switching to the new multiplier once its effective time has passed). We checked the result against live fills: per-share prices agree across issuers and with CoinGecko to within 0.1–0.3%. |
+| **Premium** | Price paid per share ÷ fair price − 1, after Jupiter's fee and price impact. |
+| **Cost over fair** | Σ (dollars spent − shares × fair price) over the legs that will actually be bought. |
+| **Best issuer** | Lowest price per share; quotes within 1 bp go to the deeper pool. |
+| **Max size for a pool** | For a constant-product pool with reserves R, a trade of size s moves the price by (1+s/R)²−1, so the largest trade within an impact limit i is (R/2)(√(1+i)−1). When a leg is held back for impact, the app says how much that pool takes within the limit. |
+| **Rebalance** | Target dollars = weight × (holdings + new cash). Positions within 2 points of target are left alone; trades under $5 are skipped; sells run before buys so the buys can use the proceeds. Sells never sell more tokens than the wallet holds. |
+| **Backtest** | Buy-and-hold from the first day every leg has a CoinGecko daily close, against SPY over the same days. Legs without a year of history are named. Max drawdown is the largest peak-to-trough fall. |
+| **Session premium** | Median of the hourly survey's buy premiums, split into regular US hours vs every other hour (pre-market, after hours, overnight, weekends, holidays, with the NYSE calendar for 2026–27). |
+
+`web/src/lib/basket.test.ts` covers all of these with 29 unit tests, including the multiplier case, the stale-market case, issuer ties, the guard, the pool sizing formula, rebalancing with and without new cash, and the market calendar across a weekend.
+
+## Is the risk handled?
+
+- **Price guard.** Every leg is checked against CoinGecko twice: when priced, and again on the fresh, signable quote just before the wallet opens. If the price moved past the guard in between, that leg is dropped and you are told why. The limits (1.5% premium, 1% impact) are adjustable.
+- **Held back, not forced.** A leg with no route, too thin a pool or too high a premium is skipped and its money stays in the wallet; the rest of the order goes ahead. The order panel lists every held-back leg and the reason.
+- **Market hours.** Tokenized stocks trade 24/7 but the underlying market does not. Outside US hours the app shows a warning with the measured extra cost from the hourly survey, and when the market next opens.
+- **Nothing leaves your wallet without your signature.** Allot never holds funds or keys; transactions are built by Jupiter and signed in your wallet. There is no backend.
+- **Read-only by default.** The portfolio can be explored for any address without connecting anything.
+
+## How the CoinGecko API is used
+
+CoinGecko is the source of truth for what a fair price is, and the map of which tokens exist.
+
+| Endpoint | Used for | Where |
+|---|---|---|
+| `/coins/list?include_platform=true` | Find every coin with a Solana contract that is a tokenized stock (xStocks, Ondo, Backpack, Remora), with its mint address | `scripts/universe.mjs` |
+| `/coins/markets` | Price, 24h volume, 24h change, name and logo of each token; the volume weights the reference price | `scripts/universe.mjs` |
+| `/onchain/networks/solana/tokens/multi/{mints}?include=top_pools` (GeckoTerminal) | Each token's top pool, its DEX and liquidity, used for pool sizing and to tell which tokens can be traded | `scripts/universe.mjs` |
+| `/simple/price` | Live reference prices in the browser (cached 60 s), and for the hourly premium survey | `web/src/lib/data.ts`, `scripts/collect.mjs` |
+| `/coins/{id}/market_chart?days=365&interval=daily` | A year of daily closes per stock for the backtest (from its most-traded token) | `scripts/history.mjs` |
+
+A GitHub Actions job (`.github/workflows/data.yml`) runs every hour, rebuilds the universe every 6 hours, keeps history up to date, runs the premium survey, and commits the JSON to `data/`, which the app reads. The API key is a repository secret and is never shipped to the browser; the scripts detect a Pro or Demo key and fall back to the keyless API.
+
+## How Solana is used
+
+- **Swaps:** Jupiter Ultra `/order` for quotes and signable transactions (AMM routes and JupiterZ RFQ market makers, which is how Ondo's tokens trade), `/execute` to land them. Payment in USDC or SOL.
+- **One prompt for the whole basket:** Wallet Standard `solana:signTransaction` with several transactions (`web/src/lib/wallet.ts`), so any standard wallet works without a wallet adapter library.
+- **Token-2022:** the data job reads each mint with `getMultipleAccounts` (jsonParsed) for decimals and the `scaledUiAmountConfig` multiplier.
+- **Holdings:** Jupiter Ultra `/holdings/{address}` for the connected or looked-up wallet.
+- **Receipts:** every executed leg links to its transaction on Solscan.
+
+## Run it yourself
+
+Requirements: Node 20+.
+
+```bash
+git clone https://github.com/gyfps/allot && cd allot
+cp .env.example .env            # optional: COINGECKO_API_KEY, SOLANA_RPC_URL
+
+# the app (reads the published data from this repo)
+cd web && npm ci && npm run dev  # http://localhost:5173
+npm test                         # 29 unit tests
+
+# the data (optional; writes to data/)
+cd .. && node scripts/universe.mjs && node scripts/history.mjs && node scripts/collect.mjs
+```
+
+The end-to-end check (`web/e2e/run.mjs`, Playwright) loads the app, prices the Magnificent 7 and Chips baskets at $1,000 and $25,000, runs the backtest, opens the example wallet and prices a rebalance; CI runs it on every change to `web/`.
+
+```
+scripts/      data jobs: universe, history, hourly survey (CoinGecko, GeckoTerminal, Jupiter, Solana RPC)
+data/         their output, committed hourly by Actions
+web/src/lib/  basket math, reference price, Jupiter, Wallet Standard, US market calendar (+ tests)
+web/src/ui/   order, portfolio, chart
+```
+
+## Attribution
+
+Price and market data from [CoinGecko](https://www.coingecko.com) and [GeckoTerminal](https://www.geckoterminal.com). Swaps and holdings through [Jupiter](https://jup.ag). Tokenized stocks are issued by xStocks (Backed), Ondo Global Markets, Backpack and Remora; they are not offered to US persons. Allot is not affiliated with any of them and is not investment advice.
+
+Built from December 1, 2026. MIT licence.

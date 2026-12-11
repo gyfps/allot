@@ -99,8 +99,11 @@ export type Verdict = { ok: true } | { ok: false; why: string };
 export function check(q: LegQuote, g: Guard): Verdict {
   if (q.premiumBps != null && q.premiumBps > g.maxPremiumBps)
     return { ok: false, why: `costs ${(q.premiumBps / 100).toFixed(2)}% over CoinGecko's price (limit ${(g.maxPremiumBps / 100).toFixed(2)}%)` };
-  if (q.impactPct > g.maxImpactPct)
-    return { ok: false, why: `moves the pool ${q.impactPct.toFixed(2)}% (limit ${g.maxImpactPct.toFixed(2)}%)` };
+  if (q.impactPct > g.maxImpactPct) {
+    const liq = q.token.liq ?? 0;
+    const fits = liq > 0 ? `; its ${q.token.sym} pool takes about $${Math.floor(sizeForImpact(liq, g.maxImpactPct)).toLocaleString('en-US')} within the limit` : '';
+    return { ok: false, why: `moves the pool ${q.impactPct.toFixed(2)}% (limit ${g.maxImpactPct.toFixed(2)}%)${fits}` };
+  }
   return { ok: true };
 }
 
