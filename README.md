@@ -71,6 +71,7 @@ This is the track's question, so here is how each number is made.
 ## Is the risk handled?
 
 - **Price guard.** Every leg is checked against CoinGecko twice: when priced, and again on the fresh, signable quote just before the wallet opens. If the price moved past the guard in between, that leg is dropped and you are told why. The limits (1.5% premium, 1% impact) are adjustable.
+- **Balance first.** Before anything is signed, the wallet's USDC or SOL is checked against the whole order (keeping 0.02 SOL for fees when paying in SOL), and a missing SOL balance for new token accounts is flagged.
 - **Held back, not forced.** A leg with no route, too thin a pool or too high a premium is skipped and its money stays in the wallet; the rest of the order goes ahead. The order panel lists every held-back leg and the reason.
 - **Market hours.** Tokenized stocks trade 24/7 but the underlying market does not. Outside US hours the app shows a warning with the measured extra cost from the hourly survey, and when the market next opens.
 - **Nothing leaves your wallet without your signature.** Allot never holds funds or keys; transactions are built by Jupiter and signed in your wallet. There is no backend.

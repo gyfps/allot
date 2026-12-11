@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Wallet } from '@wallet-standard/base';
 import { check, priceQuote, shares as sharesOf, type Guard } from '../lib/basket';
-import { execute, impactPct, order } from '../lib/jupiter';
+import { execute, holdings, impactPct, order, USDC } from '../lib/jupiter';
 import { inputRaw, payMint, type Fill, type Leg, type Pay } from '../lib/pricing';
 import { b64ToBytes, bytesToB64, signAll, type Connected } from '../lib/wallet';
 import { pctBps, tone, usd } from '../lib/format';
@@ -22,6 +22,21 @@ export function BuyPanel({ legs, pricing, pay, wallet, wallets, onConnect, solUs
     if (!wallet || !ok.length) return;
     setErr(null);
     setPhase('ordering');
+    // Check the balance first: a leg the wallet cannot pay for would only fail later, one by one.
+    try {
+      const h = await holdings(wallet.address);
+      const have = pay === 'USDC' ? (h.tokens[USDC]?.ui ?? 0) : h.sol * (solUsd ?? 0);
+      const keep = pay === 'SOL' ? 0.02 * (solUsd ?? 0) : 0; // fees and new token accounts
+      if (have < total + keep - 0.005) {
+        setErr(`Not enough ${pay}: the wallet has ${usd(have)}${pay === 'SOL' ? ' in SOL' : ''}, this order needs ${usd(total + keep)}${keep ? ' (keeping 0.02 SOL for fees)' : ''}. Lower the amount.`);
+        setPhase('idle');
+        return;
+      }
+      const newAccounts = ok.filter((l) => !h.tokens[l.best!.token.mint]).length;
+      if (pay === 'USDC' && h.sol < 0.0025 * newAccounts) {
+        setErr(`Heads-up: the wallet holds ${h.sol.toFixed(4)} SOL. Each new token account costs about 0.002 SOL of rent; legs may fail without it.`);
+      }
+    } catch { /* balance unknown: carry on, Jupiter will say */ }
     // Fresh orders with the wallet as taker: these carry the transactions to sign.
     let list: Fill[] = ok.map((leg) => ({ leg, status: 'pending' as const }));
     setFills(list);
