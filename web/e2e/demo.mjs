@@ -134,6 +134,13 @@ if (await page.getByText('If you had bought this basket').count()) {
   await wait(6500);
 }
 
+mark('survey');
+if (await page.getByText('What the hourly check sees').count()) {
+  await scrollTo('#sv-h', 'start'); await wait(900); await ring('.survey');
+  await cap('Every hour a job quotes <b>every token</b> on Jupiter against CoinGecko: what a $100 trade really costs, and how much the issuer choice matters.');
+  await wait(7500); await ring(null);
+}
+
 mark('buy');
 await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' })); await wait(500);
 await page.getByRole('button', { name: 'Magnificent 7' }).click();
