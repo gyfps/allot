@@ -15,7 +15,7 @@ export const PRESETS: Preset[] = [
   { key: 'chips', name: 'Chips', blurb: 'Semiconductor makers and designers', tickers: ['NVDA', 'AMD', 'AVGO', 'TSM', 'INTC', 'MU', 'QCOM', 'ARM'] },
   { key: 'core', name: 'Index core', blurb: 'Broad US index funds', tickers: ['SPY', 'QQQ', 'VTI', 'IWM'] },
   { key: 'income', name: 'Dividend payers', blurb: 'Consumer staples, energy and pharma', tickers: ['KO', 'PEP', 'PG', 'JNJ', 'XOM', 'CVX', 'ABBV', 'MCD'] },
-  { key: 'crypto', name: 'Crypto economy', blurb: 'Listed companies built on crypto', tickers: ['COIN', 'MSTR', 'HOOD', 'CRCL', 'GLXY'] },
+  { key: 'crypto', name: 'Crypto economy', blurb: 'Listed companies built on crypto', tickers: ['COIN', 'MSTR', 'HOOD', 'CRCL', 'MARA'] },
 ];
 
 /** A basket: tickers with target weights that sum to 1. */
@@ -193,7 +193,37 @@ export interface BacktestPoint { t: number; value: number }
  * Buy-and-hold of `usd` split by `w` on the first day every leg has a price, marked daily.
  * Returns the curve and the start date actually used (the latest first-price among the legs).
  */
-export function backtest(closes: Record<string, [number, number][]>, w: Weights, usd: number, from = 0) {
+/**
+ * Removes short bad prints from a daily series (thin weekend or holiday markets on CoinGecko):
+ * closes far off the median of their week, and runs of up to 3 closes that sit more than 25% away
+ * from the closes on both sides while those two agree within 15%. A real move that holds stays.
+ */
+export function despike(xs: [number, number][]): [number, number][] {
+  // First pass: a close more than 20% off the median of the 7 days around it (bad prints that flip
+  // up and down) takes that median.
+  const med = (a: number[]) => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
+  const out = xs.map((x, i) => {
+    const win = xs.slice(Math.max(0, i - 3), i + 4).map((y) => y[1]);
+    const m = med(win);
+    return [x[0], win.length >= 5 && Math.abs(x[1] / m - 1) > 0.2 ? m : x[1]] as [number, number];
+  });
+  // Second pass: runs of up to 3 bad closes.
+  for (let i = 1; i < out.length - 1; i++) {
+    const a = out[i - 1][1];
+    for (let k = 1; k <= 3 && i + k < out.length; k++) {
+      const c = out[i + k][1];
+      if (Math.abs(c / a - 1) >= 0.15) continue;
+      const run = out.slice(i, i + k).map((x) => x[1]);
+      if (!run.every((b) => Math.abs(b / a - 1) > 0.25 && Math.abs(b / c - 1) > 0.25)) continue;
+      for (let m = 0; m < k; m++) out[i + m][1] = a + ((c - a) * (m + 1)) / (k + 1);
+      break;
+    }
+  }
+  return out;
+}
+
+export function backtest(raw: Record<string, [number, number][]>, w: Weights, usd: number, from = 0) {
+  const closes = Object.fromEntries(Object.entries(raw).map(([t, xs]) => [t, despike(xs)]));
   const n = normalize(w);
   const legs = Object.keys(n).filter((t) => closes[t]?.length);
   if (!legs.length) return { start: null as number | null, points: [] as BacktestPoint[], missing: Object.keys(n) };

@@ -228,3 +228,17 @@ describe('rebalance budget', () => {
   });
 });
 
+import { despike } from './basket';
+
+describe('back-test data', () => {
+  it('drops a one-day bad print but keeps real moves', () => {
+    const d = (i: number) => i * 86_400;
+    expect(despike([[d(0), 100], [d(1), 180], [d(2), 102]]).map((x) => x[1])).toEqual([100, 101, 102]);
+    // MU on CoinGecko over the July 4 weekend: two bad closes.
+    expect(despike([[d(0), 974.18], [d(1), 5254.98], [d(2), 5963.33], [d(3), 973.83]]).map((x) => Math.round(x[1])))
+      .toEqual([974, 974, 974, 974]);
+    // A real jump that holds is kept.
+    expect(despike([[d(0), 100], [d(1), 140], [d(2), 141]]).map((x) => x[1])).toEqual([100, 140, 141]);
+  });
+});
+

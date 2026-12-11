@@ -17,7 +17,7 @@ const day = (ms) => Math.floor(ms / 86_400_000) * 86_400;
 
 // The app's starting sets first (SPY is the benchmark), then missing or stale stocks.
 const PRESET = ['SPY', 'AAPL', 'MSFT', 'NVDA', 'GOOGL', 'AMZN', 'META', 'TSLA', 'AMD', 'AVGO', 'TSM', 'INTC', 'MU', 'QCOM', 'ARM',
-  'QQQ', 'VTI', 'IWM', 'KO', 'PEP', 'PG', 'JNJ', 'XOM', 'CVX', 'ABBV', 'MCD', 'COIN', 'MSTR', 'HOOD', 'CRCL', 'GLXY'];
+  'QQQ', 'VTI', 'IWM', 'KO', 'PEP', 'PG', 'JNJ', 'XOM', 'CVX', 'ABBV', 'MCD', 'COIN', 'MSTR', 'HOOD', 'CRCL', 'MARA'];
 const rank = (t) => (PRESET.includes(t) ? PRESET.indexOf(t) : 1e3);
 const lastOf = (t) => prev.closes?.[t]?.at(-1)?.[0] ?? 0;
 const order = [...U.stocks].sort((a, b) => (lastOf(a.t) - lastOf(b.t)) || (rank(a.t) - rank(b.t)));
