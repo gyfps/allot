@@ -5,6 +5,7 @@
 //   node scripts/universe.mjs
 
 import { reference, cgUnit, cgPerShare } from './reference.mjs';
+import { rwaPrices } from './rwa.mjs';
 import { CG, GT, get, rpc, readJson, writeJson, round, median, sleep } from './lib.mjs';
 
 const ISSUERS = [
@@ -128,14 +129,18 @@ for (const c of keep) {
   });
 }
 
+// CoinGecko's RWA aggregate per stock: a tie-breaker when issuers' prices disagree.
+const rwa = await rwaPrices();
+
 const stocks = [];
 for (const [t, tokens] of Object.entries(groups)) {
   // Per-share reference: multiplier-aware, volume-weighted, stale markets dropped (scripts/reference.mjs).
-  const ref = reference(tokens.map((k) => ({ p: cgPerShare(k.p, k.mult, k.cgUnit), w: k.v24 })));
+  const R = rwa[t];
+  const ref = reference(tokens.map((k) => ({ p: cgPerShare(k.p, k.mult, k.cgUnit), w: k.v24 })), R?.p);
   const lead = [...tokens].sort((a, b) => (b.v24 ?? 0) - (a.v24 ?? 0))[0];
   const name = lead._name.replace(/\s*\(.*?\)\s*/g, ' ').replace(/\b(xStock|rStock|Tokenized Stock|Backpack Securities)\b/gi, '').replace(/\s+/g, ' ').trim();
   stocks.push({
-    t, name, kind: ETF.test(lead._name) ? 'etf' : 'stock', ref: round(ref), ch24: round(lead._ch24, 4), img: lead._img,
+    t, name, kind: ETF.test(lead._name) ? 'etf' : 'stock', ref: round(ref), rwa: round(R?.p), rwaId: R?.id, ch24: round(lead._ch24, 4), img: lead._img,
     tokens: tokens.sort((a, b) => (b.liq ?? 0) - (a.liq ?? 0)).map(({ _ch24, _name, _img, ...k }) => k),
   });
 }

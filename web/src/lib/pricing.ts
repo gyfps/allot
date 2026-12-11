@@ -30,7 +30,7 @@ export interface Leg {
  */
 export function refPrice(s: Stock, live: Record<string, number>): number | null {
   const pts = s.tokens.filter((k) => live[k.id]).map((k) => ({ p: cgPerShare(live[k.id], k.mult, k.cgUnit), w: k.v24 ?? 0 }));
-  return reference(pts) ?? s.ref;
+  return reference(pts, s.rwa) ?? (s.ref || null);
 }
 
 /** Input amount in on-chain units for a dollar amount. */

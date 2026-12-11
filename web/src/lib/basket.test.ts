@@ -163,6 +163,12 @@ describe('CoinGecko reference', () => {
   it('ignores a stale market far from the rest', () => {
     expect(reference([{ p: 127.95, w: 0 }, { p: 128.08, w: 0 }, { p: 182.47, w: 0 }, { p: 127.77, w: 0 }])).toBe(127.95);
   });
+  it('lets CoinGecko\'s RWA aggregate decide when two issuers disagree', () => {
+    // RBLX on Dec 11: Backpack 71.64, xStocks 58.04 (stale); CoinGecko RWA 71.27.
+    const pts = [{ p: 71.64, w: 0 }, { p: 58.04, w: 0 }];
+    expect(reference(pts)).toBeNull();
+    expect(reference(pts, 71.27)).toBe(71.64);
+  });
   it('is null without prices', () => {
     expect(reference([])).toBeNull();
   });

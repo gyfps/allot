@@ -29,7 +29,7 @@ This is the track's question, so here is how each number is made.
 
 | Number | How it is computed |
 |---|---|
-| **Fair price** (CoinGecko reference) | The median of the stock's tokens' per-share CoinGecko prices (next rows), ignoring any market more than 10% away from the rest. One thin or stale market cannot move it (the NVDA token from Remora trades 40% off; it is ignored). Refreshed live in the browser every minute. |
+| **Fair price** (CoinGecko reference) | The median of the stock's tokens' per-share CoinGecko prices (next rows), ignoring any market more than 10% away from the rest, so one stale market cannot move it (Remora's NVDA token trades 40% off; it is ignored). When two issuers disagree by more than that, CoinGecko's RWA aggregate for the stock (`/rwas/markets`) decides which one is live (RBLX on Dec 11: Backpack $71.64, xStocks $58.04, CoinGecko RWA $71.27). Refreshed live in the browser every minute. |
 | **Shares received** | Jupiter's `outAmount` in on-chain units, divided by 10^decimals, **times the token's scaled-UI multiplier**. xStocks and Ondo reinvest dividends through a Token-2022 multiplier (1.0038 for AAPLx, 1.039 for ACNon today), so one token is more than one share. The data job reads the multiplier from each mint on chain (`scaledUiAmountConfig`, switching to the new multiplier once its effective time has passed). |
 | **Per-share CoinGecko price** | CoinGecko quotes some of these tokens per share and others per token (ABT on Ondo per share, ACN on Ondo per token, the same day). Read the wrong way, a fair fill looks 2–4% off. The hourly survey compares each token's CoinGecko price with the mid of a real Jupiter buy and sell and keeps a running vote per token; tokens quoted per token are divided by their multiplier before they enter the reference. |
 | **Premium** | Price paid per share ÷ fair price − 1, after Jupiter's fee and price impact. |
@@ -40,7 +40,7 @@ This is the track's question, so here is how each number is made.
 | **Backtest** | Buy-and-hold from the first day every leg has a CoinGecko daily close, against SPY over the same days. Legs without a year of history are named. Max drawdown is the largest peak-to-trough fall. |
 | **Session premium** | Median of the hourly survey's buy premiums, split into regular US hours vs every other hour (pre-market, after hours, overnight, weekends, holidays, with the NYSE calendar for 2026–27). |
 
-`web/src/lib/basket.test.ts` covers all of these with 32 unit tests, including the multiplier and CoinGecko-unit cases, the stale-market case, issuer ties, the guard, the pool sizing formula, rebalancing with and without new cash, and the market calendar across a weekend.
+`web/src/lib/basket.test.ts` covers all of these with 34 unit tests, including the multiplier and CoinGecko-unit cases, the stale-market case, issuer ties, the guard, the pool sizing formula, rebalancing with and without new cash, and the market calendar across a weekend.
 
 ## Is the risk handled?
 
@@ -59,6 +59,7 @@ CoinGecko is the source of truth for what a fair price is, and the map of which 
 | `/coins/list?include_platform=true` | Find every coin with a Solana contract that is a tokenized stock (xStocks, Ondo, Backpack, Remora), with its mint address | `scripts/universe.mjs` |
 | `/coins/markets` | Price, 24h volume, 24h change, name and logo of each token; the volume weights the reference price | `scripts/universe.mjs` |
 | `/onchain/networks/solana/tokens/multi/{mints}?include=top_pools` (GeckoTerminal) | Each token's top pool, its DEX and liquidity, used for pool sizing and to tell which tokens can be traded | `scripts/universe.mjs` |
+| `/rwas/markets` | CoinGecko's aggregated tokenized price per stock, the tie-breaker when issuers disagree; also a check on our reference (on Dec 11 the two agreed to within 0.32%, median, across 257 stocks; where they differed by more than 2%, the Jupiter fills we checked sided with ours, e.g. ABT, PG, PEP, where the aggregate looks off by the dividend multiplier) | `scripts/rwa.mjs` |
 | `/simple/price` | Live reference prices in the browser (cached 60 s), and for the hourly premium survey | `web/src/lib/data.ts`, `scripts/collect.mjs` |
 | `/coins/{id}/market_chart?days=365&interval=daily` | A year of daily closes per stock for the backtest (from its most-traded token) | `scripts/history.mjs` |
 
@@ -82,7 +83,7 @@ cp .env.example .env            # optional: COINGECKO_API_KEY, SOLANA_RPC_URL
 
 # the app (reads the published data from this repo)
 cd web && npm ci && npm run dev  # http://localhost:5173
-npm test                         # 32 unit tests
+npm test                         # 34 unit tests
 
 # the data (optional; writes to data/)
 cd .. && node scripts/universe.mjs && node scripts/history.mjs && node scripts/collect.mjs

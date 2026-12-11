@@ -5,11 +5,14 @@ export function median(xs) {
   const s = [...xs].sort((a, b) => a - b), m = s.length >> 1;
   return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null;
 }
-export function reference(points) {
+export function reference(points, anchor) {
   const ps = points.map((x) => x.p).filter((p) => p > 0 && Number.isFinite(p));
   const m0 = median(ps);
   if (m0 == null) return null;
-  return median(ps.filter((p) => Math.abs(p / m0 - 1) < BAND));
+  let near = ps.filter((p) => Math.abs(p / m0 - 1) < BAND);
+  // Issuers disagree (one market is stale): CoinGecko's RWA aggregate for the stock decides.
+  if (!near.length && anchor > 0) near = ps.filter((p) => Math.abs(p / anchor - 1) < BAND);
+  return median(near);
 }
 
 // CoinGecko quotes some multiplier tokens per share and others per token (one token = `mult`

@@ -6,6 +6,7 @@
 //   node scripts/collect.mjs
 
 import { reference, cgUnit, cgPerShare, unitVote } from './reference.mjs';
+import { rwaPrices } from './rwa.mjs';
 import { CG, JUP, USDC, get, readJson, writeJson, round, sleep } from './lib.mjs';
 
 const U = await readJson('data/universe.json', null);
@@ -31,6 +32,10 @@ async function out(inputMint, outputMint, amount) {
   }
   return null;
 }
+
+// CoinGecko's RWA aggregate per stock, refreshed hourly (tie-breaker when issuers disagree).
+const RWA = await rwaPrices();
+for (const s of U.stocks) if (RWA[s.t]) { s.rwa = round(RWA[s.t].p); s.rwaId = RWA[s.t].id; }
 
 const P = await readJson('data/premiums.json', { series: {} });
 P.units ??= {};
@@ -66,7 +71,8 @@ for (const s of U.stocks) {
   // 3. Per-share reference, then each token's premium against it.
   const ref = reference(s.tokens.filter((k) => px[k.id]?.usd).map((k) => ({
     p: cgPerShare(px[k.id].usd, k.mult, cgUnit(P.units[k.mint])), w: k.v24 ?? 0,
-  })));
+  })), s.rwa);
+  if (ref) s.ref = round(ref);
   if (!ref) continue;
   for (const f of fills) {
     const buyBps = f.buy ? round((f.buy / ref - 1) * 10_000, 4) : null;

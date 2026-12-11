@@ -28,8 +28,11 @@ export interface Stock {
   t: string;             // ticker, e.g. AAPL
   name: string;
   kind: 'stock' | 'etf';
-  /** CoinGecko reference price: median of the issuer tokens' CoinGecko prices. */
+  /** CoinGecko reference price per share: median of the issuer tokens' per-share CoinGecko prices. */
   ref: number | null;
+  /** CoinGecko's RWA aggregate price for the stock (/rwas/markets); breaks ties when issuers disagree. */
+  rwa?: number | null;
+  rwaId?: string;
   ch24: number | null;   // 24h change (%) of the most liquid token on CoinGecko
   tokens: Token[];
 }
