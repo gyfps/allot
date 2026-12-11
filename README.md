@@ -14,7 +14,13 @@ Apple, NVIDIA, the S&P 500 and 250 more US stocks and ETFs now trade on Solana a
 
 It also tells you **when** to buy: an hourly survey of real Jupiter quotes shows how much more the same trade costs while Wall Street is closed, and a backtest shows what the basket would have done against SPY over the past year.
 
-<!-- screenshots -->
+| The Magnificent 7 for $1,000: cheapest issuer per stock, each price against CoinGecko | A real wallet's holdings, drift and the priced rebalance |
+|---|---|
+| ![Basket](docs/01-mag7.png) | ![Portfolio](docs/07-rebalance.png) |
+| **Chips for $25,000:** bigger legs, the guard, the cost over fair | **One year back-test** from CoinGecko daily closes, against SPY |
+| ![Order](docs/03-25k.png) | ![Back-test](docs/04-backtest.png) |
+
+<p align="center"><img src="docs/08-mobile.png" width="270" alt="Allot on a phone"></p>
 
 ## For judges: try it in two minutes
 

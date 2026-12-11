@@ -199,8 +199,9 @@ export default function App() {
 
                 {!isRegular(sess) && (
                   <div className="note warn">
-                    <b>{SESSION_LABEL[sess]}.</b> The tokens still trade, but market makers quote wider until the open
-                    ({nextOpen(now).toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}).
+                    <b>{SESSION_LABEL[sess]}.</b> The tokens still trade, but the stocks do not until Wall Street opens
+                    ({nextOpen(now).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' })} New York time),
+                    so prices can drift from CoinGecko's and quotes can be wider.
                     {insight.open != null && insight.closed != null && insight.points > 20 && (
                       <> In our hourly survey these legs cost {pctBps(insight.closed)} over CoinGecko while closed, against {pctBps(insight.open)} while open.</>
                     )}
