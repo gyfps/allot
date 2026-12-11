@@ -6,7 +6,7 @@ Live app: **https://gyfps.github.io/allot/** · Demo video: _(link)_ · Built fo
 
 Apple, NVIDIA, the S&P 500 and 250 more US stocks and ETFs now trade on Solana as tokens, but each one comes from three or four issuers (xStocks, Ondo, Backpack, Remora), each with its own market, depth and premium. Buying "a bit of the Magnificent 7" means seven swaps, seven guesses about which token is cheapest, and no idea whether you paid a fair price. Allot does it as one order:
 
-1. **Pick a basket.** Start from a set (Magnificent 7, Chips, Index core, Dividend payers, Crypto economy) or add any of the 258 stocks, and set weights. The allocation bar shows the mix.
+1. **Pick a basket.** Start from a set (Magnificent 7, Chips, Index core, Dividend payers, Crypto economy) or add any of the 257 stocks, and set weights. The allocation bar shows the mix.
 2. **Each leg is priced against every issuer.** For every stock, Allot asks Jupiter for a real quote on each issuer's token and keeps the cheapest price *per share* after fees and price impact.
 3. **Every price is checked against CoinGecko.** A leg more than 1.5% above CoinGecko's price, or moving its pool more than 1%, is held back and its money stays in your wallet. You see the whole order's cost over fair value before you sign.
 4. **One signature.** All legs go to the wallet in one prompt (Wallet Standard `signTransaction` with several transactions) and are executed through Jupiter. The receipt shows the price each leg got against CoinGecko.
@@ -64,7 +64,7 @@ This is the track's question, so here is how each number is made.
 | **Best issuer** | Lowest price per share; quotes within 1 bp go to the deeper pool. |
 | **Max size for a pool** | For a constant-product pool with reserves R, a trade of size s moves the price by (1+s/R)²−1, so the largest trade within an impact limit i is (R/2)(√(1+i)−1). When a leg is held back for impact, the app says how much that pool takes within the limit. |
 | **Rebalance** | Target dollars = weight × (holdings + new cash). Positions within 2 points of target are left alone; trades under $5 are skipped; sells run before buys so the buys can use the proceeds, and buys are scaled down so they never spend more than the sells raise plus the new cash. Sells never sell more tokens than the wallet holds. |
-| **Backtest** | Buy-and-hold from the first day every leg has a CoinGecko daily close, against SPY over the same days. Legs without a year of history are named. CoinGecko's daily series for thin tokens carry bad prints over weekends and holidays (MU's token closed at $5,255 on July 4 between two closes near $974); closes far off their week's median, and runs of up to 3 days far off both neighbours, are replaced before the curve is drawn. Max drawdown is the largest peak-to-trough fall. |
+| **Back-test** | Buy-and-hold from the first day every leg has a CoinGecko daily close, against SPY over the same days. Legs without a year of history are named. CoinGecko's daily series for thin tokens carry bad prints over weekends and holidays (MU's token closed at $5,255 on July 4 between two closes near $974); closes far off their week's median, and runs of up to 3 days far off both neighbours, are replaced before the curve is drawn. Max drawdown is the largest peak-to-trough fall. |
 | **Session premium** | Median of the hourly survey's buy premiums, split into regular US hours vs every other hour (pre-market, after hours, overnight, weekends, holidays, with the NYSE calendar for 2026–27). |
 
 `web/src/lib/basket.test.ts` covers all of these with 37 unit tests, including the multiplier and CoinGecko-unit cases, the stale-market case, bad prints in history, issuer ties, the guard, the pool sizing formula, rebalancing with and without new cash, and the market calendar across a weekend.
@@ -74,7 +74,7 @@ This is the track's question, so here is how each number is made.
 - **Price guard.** Every leg is checked against CoinGecko twice: when priced, and again on the fresh, signable quote just before the wallet opens. If the price moved past the guard in between, that leg is dropped and you are told why. The limits (1.5% premium, 1% impact) are adjustable.
 - **Balance first.** Before anything is signed, the wallet's USDC or SOL is checked against the whole order (keeping 0.02 SOL for fees when paying in SOL), and a missing SOL balance for new token accounts is flagged.
 - **Held back, not forced.** A leg with no route, too thin a pool or too high a premium is skipped and its money stays in the wallet; the rest of the order goes ahead. The order panel lists every held-back leg and the reason.
-- **Market hours.** Tokenized stocks trade 24/7 but the underlying market does not. Outside US hours the app shows a warning with the measured extra cost from the hourly survey, and when the market next opens.
+- **Market hours.** Tokenized stocks trade 24/7 but the underlying market does not. Outside US hours the app says so, when the market next opens (New York time), and, once the hourly check has enough runs on both sides, how much more the basket's legs have cost while closed.
 - **Nothing leaves your wallet without your signature.** Allot never holds funds or keys; transactions are built by Jupiter and signed in your wallet. There is no backend.
 - **Stale prices are not fair prices.** If CoinGecko's newest price for a stock is more than 3 hours old, its leg is held back rather than checked against an old number.
 - **Read-only by default.** The portfolio can be explored for any address without connecting anything.
@@ -86,11 +86,11 @@ CoinGecko is the source of truth for what a fair price is, and the map of which 
 | Endpoint | Used for | Where |
 |---|---|---|
 | `/coins/list?include_platform=true` | Find every coin with a Solana contract that is a tokenized stock (xStocks, Ondo, Backpack, Remora), with its mint address | `scripts/universe.mjs` |
-| `/coins/markets` | Price, 24h volume, 24h change, name and logo of each token; the volume weights the reference price | `scripts/universe.mjs` |
+| `/coins/markets` | Price, 24h volume, 24h change, name and logo of each token | `scripts/universe.mjs` |
 | `/onchain/networks/solana/tokens/multi/{mints}?include=top_pools` (GeckoTerminal) | Each token's top pool, its DEX and liquidity, used for pool sizing and to tell which tokens can be traded | `scripts/universe.mjs` |
 | `/rwas/markets` | CoinGecko's aggregated tokenized price per stock, the tie-breaker when issuers disagree; also a check on our reference (on Dec 11 the two agreed to within 0.32%, median, across 257 stocks; where they differed by more than 2%, the Jupiter fills we checked sided with ours, e.g. ABT, PG, PEP, where the aggregate looks off by the dividend multiplier) | `scripts/rwa.mjs` |
 | `/simple/price` | Live reference prices in the browser (cached 60 s), and for the hourly premium survey | `web/src/lib/data.ts`, `scripts/collect.mjs` |
-| `/coins/{id}/market_chart?days=365&interval=daily` | A year of daily closes per stock for the backtest (from its most-traded token) | `scripts/history.mjs` |
+| `/coins/{id}/market_chart?days=365&interval=daily` | A year of daily closes per stock for the back-test, from whichever of its tokens reaches furthest back | `scripts/history.mjs` |
 
 A GitHub Actions job (`.github/workflows/data.yml`) runs every hour, rebuilds the universe every 6 hours, keeps history up to date, runs the premium survey, and commits the JSON to `data/`, which the app reads. The API key is a repository secret and is never shipped to the browser; the scripts detect a Pro or Demo key and fall back to the keyless API.
 
