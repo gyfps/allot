@@ -312,10 +312,12 @@ function Allocation({ tickers, norm, color, legOf }: { tickers: string[]; norm: 
         return (
           <div key={t} className="seg" style={{ flexGrow: norm[t] || 0.0001, flexBasis: 0, background: color(t) }}>
             <b>{t}</b>
-            <small>{(norm[t] * 100).toFixed(1)}%</small>
-            {l && norm[t] > 0.07 && (
-              <span className={`notch ${l.verdict.ok ? tone(b, 50, 1e9) : 'stop'}`}>{l.verdict.ok ? pctBps(b, 1) : 'held'}</span>
-            )}
+            <span className="foot">
+              <small>{(norm[t] * 100).toFixed(1)}%</small>
+              {l && norm[t] > 0.07 && (
+                <span className={`notch ${l.verdict.ok ? tone(b, 50, 1e9) : 'stop'}`}>{l.verdict.ok ? pctBps(b, 1) : 'held'}</span>
+              )}
+            </span>
           </div>
         );
       })}

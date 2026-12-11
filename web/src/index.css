@@ -103,8 +103,9 @@ p.sub { margin: 0 0 24px; color: var(--ink-2); max-width: 62ch; }
 }
 .alloc .seg b { font: 700 15px/1 var(--cond); letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .alloc .seg small { font-size: 12px; opacity: .85; white-space: nowrap; overflow: hidden; }
+.alloc .seg .foot { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 0; }
 .alloc .seg .notch {
-  position: absolute; right: 6px; top: 6px; font: 600 11px/1 var(--sans); padding: 3px 5px; border-radius: 4px;
+  flex: none; font: 600 11px/1 var(--sans); padding: 3px 5px; border-radius: 4px;
   background: rgba(255,255,255,.92); color: var(--ink);
 }
 .alloc .seg .notch.warn { color: var(--warn); }
