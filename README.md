@@ -43,10 +43,10 @@ This is the track's question, so here is how each number is made.
 | **Best issuer** | Lowest price per share; quotes within 1 bp go to the deeper pool. |
 | **Max size for a pool** | For a constant-product pool with reserves R, a trade of size s moves the price by (1+s/R)²−1, so the largest trade within an impact limit i is (R/2)(√(1+i)−1). When a leg is held back for impact, the app says how much that pool takes within the limit. |
 | **Rebalance** | Target dollars = weight × (holdings + new cash). Positions within 2 points of target are left alone; trades under $5 are skipped; sells run before buys so the buys can use the proceeds, and buys are scaled down so they never spend more than the sells raise plus the new cash. Sells never sell more tokens than the wallet holds. |
-| **Backtest** | Buy-and-hold from the first day every leg has a CoinGecko daily close, against SPY over the same days. Legs without a year of history are named. Max drawdown is the largest peak-to-trough fall. |
+| **Backtest** | Buy-and-hold from the first day every leg has a CoinGecko daily close, against SPY over the same days. Legs without a year of history are named. CoinGecko's daily series for thin tokens carry bad prints over weekends and holidays (MU's token closed at $5,255 on July 4 between two closes near $974); closes far off their week's median, and runs of up to 3 days far off both neighbours, are replaced before the curve is drawn. Max drawdown is the largest peak-to-trough fall. |
 | **Session premium** | Median of the hourly survey's buy premiums, split into regular US hours vs every other hour (pre-market, after hours, overnight, weekends, holidays, with the NYSE calendar for 2026–27). |
 
-`web/src/lib/basket.test.ts` covers all of these with 35 unit tests, including the multiplier and CoinGecko-unit cases, the stale-market case, issuer ties, the guard, the pool sizing formula, rebalancing with and without new cash, and the market calendar across a weekend.
+`web/src/lib/basket.test.ts` covers all of these with 36 unit tests, including the multiplier and CoinGecko-unit cases, the stale-market case, bad prints in history, issuer ties, the guard, the pool sizing formula, rebalancing with and without new cash, and the market calendar across a weekend.
 
 ## Is the risk handled?
 
@@ -89,7 +89,7 @@ cp .env.example .env            # optional: COINGECKO_API_KEY, SOLANA_RPC_URL
 
 # the app (reads the published data from this repo)
 cd web && npm ci && npm run dev  # http://localhost:5173
-npm test                         # 35 unit tests
+npm test                         # 36 unit tests
 
 # the data (optional; writes to data/)
 cd .. && node scripts/universe.mjs && node scripts/history.mjs && node scripts/collect.mjs
