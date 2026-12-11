@@ -38,8 +38,7 @@ jobs:
           exit 1
       - name: History (daily)
         run: |
-          H=$(date -u +%H)
-          if [ ! -f data/history.json ] || [ "$H" = "22" ] || [ "$FULL_HISTORY" = "1" ]; then node scripts/history.mjs; fi
+          node scripts/history.mjs   # incremental: only stocks missing yesterday's close
       - name: Commit history
         if: always()
         run: |
