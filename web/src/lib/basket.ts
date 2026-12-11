@@ -160,8 +160,16 @@ export function rebalance(h: Holding[], target: Weights, cashUsd = 0, band = 0.0
     if (Math.abs(diff) < minUsd) continue;
     trades.push({ t, side: diff > 0 ? 'buy' : 'sell', usd: Math.round(Math.abs(diff) * 100) / 100 });
   }
+  // Positions left alone inside the band mean sells and buys need not match: buy only with what the
+  // sells raise plus the new cash, scaled down evenly.
+  const budget = trades.filter((x) => x.side === 'sell').reduce((s, x) => s + x.usd, 0) + cashUsd;
+  const want = trades.filter((x) => x.side === 'buy').reduce((s, x) => s + x.usd, 0);
+  const k = want > budget ? budget / want : 1;
+  const out = trades
+    .map((x) => (x.side === 'buy' ? { ...x, usd: Math.floor(x.usd * k * 100) / 100 } : x))
+    .filter((x) => x.usd >= minUsd);
   // Sell first: the proceeds fund the buys.
-  return trades.sort((a, b) => (a.side === b.side ? b.usd - a.usd : a.side === 'sell' ? -1 : 1));
+  return out.sort((a, b) => (a.side === b.side ? b.usd - a.usd : a.side === 'sell' ? -1 : 1));
 }
 
 /** Weight drift of each holding against target, in percentage points. */

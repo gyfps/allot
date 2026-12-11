@@ -211,3 +211,20 @@ describe('mint controls', () => {
     expect(canTrade(k({ blocked: 'transfers paused' }))).toBe(false);
   });
 });
+
+describe('rebalance budget', () => {
+  it('never buys more than the sells raise plus new cash', () => {
+    // Ten positions inside the band, one over, one empty: the band leaves most alone.
+    const h = [
+      ...Array.from({ length: 9 }, (_, i) => ({ t: `S${i}`, usd: 100 })),
+      { t: 'BIG', usd: 125 }, { t: 'NEW', usd: 1 },
+    ];
+    const target = Object.fromEntries(h.map((x) => [x.t, 1]));
+    const tr = rebalance(h, target, 0);
+    const sells = tr.filter((x) => x.side === 'sell').reduce((s, x) => s + x.usd, 0);
+    const buys = tr.filter((x) => x.side === 'buy').reduce((s, x) => s + x.usd, 0);
+    expect(buys).toBeLessThanOrEqual(sells + 0.01);
+    expect(tr[0].side).toBe('sell');
+  });
+});
+
