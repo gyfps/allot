@@ -26,6 +26,7 @@ It also tells you **when** to buy: an hourly survey of real Jupiter quotes shows
 
 - Open the live app. The Magnificent 7 basket prices itself within a few seconds: look at the "Issuer used" column (the cheapest issuer per stock, with the others' premiums) and "Cost over fair" in the order panel.
 - Type `25000` as the amount, or switch to *Chips*: thin legs get held back, with the reason.
+- Baskets live in the link, so they can be shared: [SPY ×3 + QQQ for $500](https://gyfps.github.io/allot/#b=SPY:3,QQQ:1&usd=500&pay=USDC).
 - Open **Your portfolio → Open an example wallet**: a real Solana wallet holding 13 tokenized stocks, read-only, with its drift and the rebalancing trades priced live.
 - To buy for real you need a Solana wallet (Phantom, Solflare, Backpack, Jupiter) with USDC or SOL. Tokenized stocks are not offered to US persons; check your issuer's terms.
 
@@ -54,6 +55,7 @@ This is the track's question, so here is how each number is made.
 - **Held back, not forced.** A leg with no route, too thin a pool or too high a premium is skipped and its money stays in the wallet; the rest of the order goes ahead. The order panel lists every held-back leg and the reason.
 - **Market hours.** Tokenized stocks trade 24/7 but the underlying market does not. Outside US hours the app shows a warning with the measured extra cost from the hourly survey, and when the market next opens.
 - **Nothing leaves your wallet without your signature.** Allot never holds funds or keys; transactions are built by Jupiter and signed in your wallet. There is no backend.
+- **Stale prices are not fair prices.** If CoinGecko's newest price for a stock is more than 3 hours old, its leg is held back rather than checked against an old number.
 - **Read-only by default.** The portfolio can be explored for any address without connecting anything.
 
 ## How the CoinGecko API is used

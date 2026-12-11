@@ -3,7 +3,7 @@ import type { Wallet } from '@wallet-standard/base';
 import { drift, normalize, rawFor, rebalance, shares as sharesOf, type Guard, type Holding, type Trade, type Weights } from '../lib/basket';
 import { execute, holdings as loadHoldings, impactPct, order, USDC, type Holdings } from '../lib/jupiter';
 import { livePrices } from '../lib/data';
-import { pool, priceLeg } from '../lib/pricing';
+import { pool, priceLeg, refPrice } from '../lib/pricing';
 import type { Stock, Token, Universe } from '../lib/types';
 import { b64ToBytes, bytesToB64, signAll, type Connected } from '../lib/wallet';
 import { COLORS, pctBps, tone, usd } from '../lib/format';
@@ -46,10 +46,8 @@ export function Portfolio({ U, wallet, wallets, onConnect, target, guard }: {
   }
   useEffect(() => { setH(null); setSteps(null); refresh(); }, [owner]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const refOf = (s: Stock) => {
-    const ps = s.tokens.map((k) => refs[k.id]).filter((x): x is number => !!x).sort((a, b) => a - b);
-    return ps.length ? ps[ps.length >> 1] : s.ref ?? 0;
-  };
+  // Same per-share CoinGecko reference as the order panel (CoinGecko units and stale markets handled).
+  const refOf = (s: Stock) => refPrice(s, refs) ?? 0;
 
   const positions: Position[] = useMemo(() => {
     if (!H) return [];

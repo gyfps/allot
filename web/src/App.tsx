@@ -4,7 +4,7 @@ import {
   backtest, DEFAULT_GUARD, equalWeights, maxDrawdown, normalize, PRESETS, splitAmount, summarize, tradable, canTrade, rfqOnly,
   type Guard, type Weights,
 } from './lib/basket';
-import { loadHistory, loadPremiums, loadUniverse, livePrices } from './lib/data';
+import { loadHistory, loadPremiums, loadUniverse, livePrices, priceAge } from './lib/data';
 import { ago, COLORS, pct, pctBps, tone, usd, usdShort } from './lib/format';
 import { basketSessionCost } from './lib/insight';
 import { pool, priceLeg, refPrice, type Leg, type Pay } from './lib/pricing';
@@ -39,6 +39,10 @@ export default function App() {
   const [wallets, setWallets] = useState<Wallet[]>([]);
   const [wallet, setWallet] = useState<Connected | null>(null);
   const [now, setNow] = useState(() => new Date());
+  const [copied, setCopied] = useState(false);
+  const copyLink = async () => {
+    try { await navigator.clipboard.writeText(location.href); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* clipboard blocked */ }
+  };
 
   useEffect(() => {
     loadUniverse().then(setU).catch((e) => setLoadErr(String(e.message ?? e)));
@@ -52,10 +56,25 @@ export default function App() {
   const byT = useMemo(() => Object.fromEntries((U?.stocks ?? []).map((s) => [s.t, s])), [U]);
   const presets = useMemo(() => PRESETS.map((p) => ({ ...p, tickers: p.tickers.filter((t) => byT[t] && tradable(byT[t]).length) })).filter((p) => p.tickers.length >= 2), [byT]);
 
-  // First load: start from the first preset.
+  // First load: a basket from the link (#b=AAPL:2,MSFT:1&usd=500&pay=SOL), else the first preset.
   useEffect(() => {
-    if (U && !Object.keys(weights).length && presets.length) setWeights(scaled(equalWeights(presets[0].tickers)));
+    if (!U || Object.keys(weights).length || !presets.length) return;
+    const link = readLink(byT);
+    if (link) {
+      setWeights(link.weights); setPreset('');
+      if (link.usd) setAmount(link.usd);
+      if (link.pay) setPay(link.pay);
+      return;
+    }
+    setWeights(scaled(equalWeights(presets[0].tickers)));
   }, [U, presets]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Keep the link in step with the basket, so it can be shared or bookmarked.
+  useEffect(() => {
+    if (!Object.keys(weights).length) return;
+    const b = Object.entries(weights).map(([t, w]) => `${t}:${+w.toFixed(2)}`).join(',');
+    history.replaceState(null, '', `#b=${b}&usd=${amount}&pay=${pay}`);
+  }, [weights, amount, pay]);
 
   const tickers = Object.keys(weights).filter((t) => byT[t]);
   const norm = useMemo(() => normalize(Object.fromEntries(tickers.map((t) => [t, weights[t]]))), [weights, tickers.join()]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -64,6 +83,13 @@ export default function App() {
 
   // Live CoinGecko reference for a stock: median of its issuers' prices, like the data job.
   const ref = (s: Stock, live: Record<string, number> = refs) => refPrice(s, live);
+
+  // Age of the reference: CoinGecko's newest update among the stock's tokens; without live prices,
+  // the data job's snapshot.
+  const ageOf = (s: Stock) => {
+    const a = priceAge(s.tokens.map((k) => k.id));
+    return Number.isFinite(a) ? a : U ? Date.now() - Date.parse(U.priced ?? U.updated) : 0;
+  };
 
   // Re-price whenever the basket, amount or currency changes (debounced; the previous run is cancelled).
   const run = useRef<AbortController | null>(null);
@@ -83,7 +109,7 @@ export default function App() {
         const out: Leg[] = [];
         await pool(tickers, 2, async (t) => {
           const s = byT[t];
-          const leg = await priceLeg(s, split[t], ref(s, live), pay, sol, guard, ctl.signal);
+          const leg = await priceLeg(s, split[t], ref(s, live), pay, sol, guard, ctl.signal, ageOf(s));
           if (ctl.signal.aborted) return;
           out.push(leg);
           setLegs(tickers.map((x) => out.find((l) => l.stock.t === x)).filter((l): l is Leg => !!l));
@@ -94,7 +120,7 @@ export default function App() {
           await new Promise((r) => setTimeout(r, 4000));
           for (const l of out.filter(busy)) {
             if (ctl.signal.aborted) return;
-            const again = await priceLeg(l.stock, l.usd, l.ref, pay, sol, guard, ctl.signal);
+            const again = await priceLeg(l.stock, l.usd, l.ref, pay, sol, guard, ctl.signal, ageOf(l.stock));
             out[out.indexOf(l)] = again;
             setLegs(tickers.map((x) => out.find((y) => y.stock.t === x)).filter((y): y is Leg => !!y));
           }
@@ -244,7 +270,8 @@ export default function App() {
 
                 <BuyPanel legs={legs} pricing={pricing} pay={pay} wallet={wallet} wallets={wallets} onConnect={connectWallet}
                   solUsd={refs.solana ?? U.sol} guard={guard} />
-                {pricedAt && <p className="muted small" style={{ marginBottom: 0 }}>Priced {ago(new Date(pricedAt).toISOString())}. Market data {ago(U.updated)}.</p>}
+                {pricedAt && <p className="muted small" style={{ marginBottom: 0 }}>Priced {ago(new Date(pricedAt).toISOString())}. Market data {ago(U.priced ?? U.updated)}.{' '}
+                  <button className="link" onClick={copyLink}>{copied ? 'Link copied' : 'Copy a link to this basket'}</button></p>}
               </div>
             </aside>
           </div>
@@ -450,4 +477,19 @@ function Backtest({ H, norm, amount }: { H: History | null; norm: Weights; amoun
       </div>
     </section>
   );
+}
+
+/** Reads a basket from the page link: #b=AAPL:2,MSFT:1&usd=500&pay=SOL. Unknown tickers are dropped. */
+function readLink(byT: Record<string, Stock>): { weights: Weights; usd?: number; pay?: Pay } | null {
+  const q = new URLSearchParams(location.hash.slice(1));
+  const weights: Weights = {};
+  for (const part of (q.get('b') ?? '').split(',')) {
+    const [t, w] = part.split(':');
+    const n = Number(w);
+    if (t && byT[t.toUpperCase()] && n > 0) weights[t.toUpperCase()] = n;
+  }
+  if (!Object.keys(weights).length) return null;
+  const usd = Number(q.get('usd'));
+  const pay = q.get('pay') === 'SOL' ? 'SOL' : q.get('pay') === 'USDC' ? 'USDC' : undefined;
+  return { weights, usd: usd > 0 ? usd : undefined, pay };
 }

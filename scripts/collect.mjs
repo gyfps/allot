@@ -85,6 +85,7 @@ for (const s of U.stocks) {
   for (const k of s.tokens) if (cgUnit(P.units[k.mint]) === 'token') k.cgUnit = 'token'; else delete k.cgUnit;
 }
 P.updated = new Date().toISOString();
+U.priced = P.updated;
 await writeJson('data/premiums.json', P);
 await writeJson('data/universe.json', U);
 console.log(`surveyed ${n} tokens; ${Object.values(P.units).filter((c) => c[1] > c[0]).length} quoted per token on CoinGecko`);

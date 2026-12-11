@@ -39,6 +39,8 @@ export interface Stock {
 
 export interface Universe {
   updated: string;
+  /** When the hourly survey last refreshed the references (falls back to updated). */
+  priced?: string;
   stocks: Stock[];
   sol: number | null;    // SOL price on CoinGecko, USD
 }
@@ -46,12 +48,16 @@ export interface Universe {
 /** Hourly fair-price survey: buying and selling $100 of each token through Jupiter, against CoinGecko. */
 export interface Premiums {
   updated: string;
+  /** When the hourly survey last refreshed the references (falls back to updated). */
+  priced?: string;
   /** mint -> [unix seconds, buy premium bps, sell discount bps][] */
   series: Record<string, [number, number | null, number | null][]>;
 }
 
 export interface History {
   updated: string;
+  /** When the hourly survey last refreshed the references (falls back to updated). */
+  priced?: string;
   /** ticker -> [unix seconds at UTC midnight, close USD][] from CoinGecko daily history */
   closes: Record<string, [number, number][]>;
 }

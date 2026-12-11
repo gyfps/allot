@@ -72,6 +72,16 @@ try {
     await page.waitForTimeout(1500); await settled(); await shot('03-25k');
     for (const t of await page.locator('.note').allInnerTexts()) log.push(`note ${t.replace(/\s+/g, ' ')}`);
   });
+  await step('basket from a link', async () => {
+    await page.goto(URL + '#b=SPY:3,QQQ:1&usd=500&pay=USDC');
+    await page.reload(); await priced(); await settled();
+    const rows = await page.locator('table.legs tbody tr').count();
+    const amount = await page.getByLabel('Amount in US dollars').inputValue();
+    if (rows !== 2 || amount !== '500') throw new Error(`rows ${rows}, amount ${amount}`);
+    await page.goto(URL + '#'); await page.reload(); await priced(); await settled();
+    await page.getByRole('button', { name: 'Chips' }).click(); await page.waitForTimeout(1500);
+    await page.getByLabel('Amount in US dollars').fill('25000'); await page.waitForTimeout(1500); await settled();
+  });
   await step('backtest', async () => { await page.getByText('If you had bought this basket').scrollIntoViewIfNeeded(); await shot('04-backtest'); });
   if (OWNER) {
     await step('connect', async () => { await page.getByRole('button', { name: /Connect/ }).first().click(); await page.getByText(OWNER.slice(0, 4) + '…').waitFor({ timeout: 10_000 }); await shot('05-connected'); });

@@ -53,7 +53,10 @@ export async function pool<T, R>(items: T[], n: number, fn: (x: T, i: number) =>
   return out;
 }
 
-export async function priceLeg(stock: Stock, usd: number, ref: number | null, pay: Pay, solUsd: number | null, guard: Guard, signal?: AbortSignal): Promise<Leg> {
+/** A reference older than this is not a fair price to check against. */
+export const STALE_MS = 3 * 3600_000;
+
+export async function priceLeg(stock: Stock, usd: number, ref: number | null, pay: Pay, solUsd: number | null, guard: Guard, signal?: AbortSignal, refAgeMs = 0): Promise<Leg> {
   const tokens = tradable(stock);
   const options: Option[] = [];
   const errors: OptionError[] = [];
@@ -71,6 +74,7 @@ export async function priceLeg(stock: Stock, usd: number, ref: number | null, pa
   const verdict: Verdict = !tokens.length
     ? { ok: false, why: 'no Solana pool for any of its tokens yet' }
     : !best ? { ok: false, why: errors.every((e) => /route/i.test(e.error)) ? 'no route right now' : `Jupiter is not answering right now (${errors[0]?.error ?? 'unknown'})` }
+    : refAgeMs > STALE_MS ? { ok: false, why: `CoinGecko's price for it is ${Math.round(refAgeMs / 3600_000)} hours old, too old to check against` }
     : check(best, guard);
   return { stock, usd, ref, options, errors, best, verdict };
 }
