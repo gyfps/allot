@@ -11,6 +11,9 @@ import { COLORS, pctBps, tone, usd } from '../lib/format';
 interface Position { stock: Stock; token: Token; raw: bigint; shares: number; value: number }
 interface Step { trade: Trade; stock: Stock; token?: Token; raw?: bigint; quoteUsd?: number; bps?: number | null; error?: string; status?: string; sig?: string }
 
+/** A real wallet with ~16 tokenized stocks (found through Jupiter's holder lists), for a read-only look. */
+export const EXAMPLE = 'CckkBNtGaSb61k4y1uzG7WFgerhExf7b82Z8NU4ipFX4';
+
 export function Portfolio({ U, wallet, wallets, onConnect, target, guard }: {
   U: Universe; wallet: Connected | null; wallets: Wallet[]; onConnect: (w: Wallet) => void; target: Weights; guard: Guard;
 }) {
@@ -133,6 +136,10 @@ export function Portfolio({ U, wallet, wallets, onConnect, target, guard }: {
             <button className="btn" type="submit">Look</button>
           </form>
         </div>
+        <p className="muted small" style={{ marginTop: 14 }}>
+          No tokenized stocks yet? <button className="link" onClick={() => { setWatchInput(EXAMPLE); setWatch(EXAMPLE); }}>Open an example wallet</button>, a real
+          Solana wallet that holds a dozen of them, read-only.
+        </p>
       </div></section>
     );
   }

@@ -33,6 +33,7 @@ export interface ExecResult {
 
 async function json<T>(r: Response): Promise<T> {
   const body = await r.json().catch(() => ({}));
+  if (r.status === 429 || r.status >= 500) throw new Error(`Jupiter ${r.status}`);
   if (!r.ok) throw new Error((body as { error?: string }).error || `Jupiter ${r.status}`);
   return body as T;
 }
@@ -41,7 +42,19 @@ async function json<T>(r: Response): Promise<T> {
 export async function order(inputMint: string, outputMint: string, amount: bigint, taker?: string, signal?: AbortSignal): Promise<Order> {
   const q = new URLSearchParams({ inputMint, outputMint, amount: amount.toString() });
   if (taker) q.set('taker', taker);
-  const o = await json<Order>(await fetch(`${ULTRA}/order?${q}`, { signal }));
+  // Ultra's public endpoint rate-limits bursts: back off and retry on 429 / 5xx / network errors.
+  let o: Order | undefined;
+  for (let i = 0; ; i++) {
+    try {
+      o = await json<Order>(await fetch(`${ULTRA}/order?${q}`, { signal }));
+      break;
+    } catch (e) {
+      const transient = /Jupiter (429|5\d\d)|fetch|network/i.test((e as Error).message);
+      if (signal?.aborted || !transient || i >= 2) throw e;
+      await new Promise((r) => setTimeout(r, 1200 * 2 ** i));
+    }
+  }
+  if (!o) throw new Error("No route");
   if (o.errorMessage || o.error) throw new Error(o.errorMessage || o.error);
   if (!o.outAmount || o.outAmount === '0') throw new Error('No route');
   return o;

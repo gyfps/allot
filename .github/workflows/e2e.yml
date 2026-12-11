@@ -24,7 +24,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
         working-directory: web
       - name: A real wallet that holds tokenized stocks
-        run: echo "DEMO_OWNER=$(node scripts/demo-owner.mjs | tail -1)" >> "$GITHUB_ENV"
+        run: echo "DEMO_OWNER=CckkBNtGaSb61k4y1uzG7WFgerhExf7b82Z8NU4ipFX4" >> "$GITHUB_ENV"  # a real holder of ~16 tokenized stocks (web/src/ui/Portfolio.tsx EXAMPLE)
       - name: Run
         working-directory: web
         env:

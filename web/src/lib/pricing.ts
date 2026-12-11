@@ -70,7 +70,7 @@ export async function priceLeg(stock: Stock, usd: number, ref: number | null, pa
   const best = bestQuote(options) as Option | null;
   const verdict: Verdict = !tokens.length
     ? { ok: false, why: 'no Solana pool for any of its tokens yet' }
-    : !best ? { ok: false, why: 'no route right now' }
+    : !best ? { ok: false, why: errors.every((e) => /route/i.test(e.error)) ? 'no route right now' : `Jupiter did not answer (${errors[0]?.error ?? 'unknown'}); it will retry on the next change` }
     : check(best, guard);
   return { stock, usd, ref, options, errors, best, verdict };
 }

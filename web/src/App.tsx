@@ -138,8 +138,8 @@ export default function App() {
         <>
           <h1 className="lede">A basket of US stocks on Solana, at fair prices.</h1>
           <p className="sub">
-            Pick the stocks and the amount. Every leg is bought from the issuer that is cheapest right now (xStocks, Backpack or Ondo),
-            checked against CoinGecko's price, capped by pool depth, and signed in one go.
+            Pick the stocks and the amount. Every leg is bought from whichever issuer is cheapest right now (xStocks, Ondo or Backpack),
+            checked against CoinGecko's price and the pool's depth, and signed in one go.
           </p>
           <div className="grid">
             <div className="stack">

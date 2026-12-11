@@ -62,6 +62,7 @@ try {
   await step('bigger order', async () => {
     await page.getByLabel('Amount in US dollars').fill('25000');
     await page.waitForTimeout(1500); await settled(); await shot('03-25k');
+    for (const t of await page.locator('.note').allInnerTexts()) log.push(`note ${t.replace(/\s+/g, ' ')}`);
   });
   await step('backtest', async () => { await page.getByText('If you had bought this basket').scrollIntoViewIfNeeded(); await shot('04-backtest'); });
   if (OWNER) {
