@@ -498,6 +498,7 @@ function readLink(byT: Record<string, Stock>): { weights: Weights; usd?: number;
 
 function SurveyPanel({ U, P }: { U: Universe | null; P: Premiums | null }) {
   const s = useMemo(() => summarizeSurvey(U, P), [U, P]);
+  const plain = (b: number | null) => (b == null ? '—' : `${(Math.abs(b) / 100).toFixed(2)}%`);
   if (!s) return null;
   const at = new Date(s.at * 1000).toISOString();
   return (
@@ -508,11 +509,11 @@ function SurveyPanel({ U, P }: { U: Universe | null; P: Premiums | null }) {
       </header>
       <dl className="body facts">
         <dt>A $100 buy costs</dt>
-        <dd><b>{pctBps(s.buyMedian)}</b> over CoinGecko for the median token; a $100 sell {(s.sellMedian ?? 0) >= 0 ? <>gets <b>{pctBps(s.sellMedian)}</b> less</> : <>gets <b>{pctBps(-(s.sellMedian ?? 0))}</b> more</>} than CoinGecko's price.</dd>
+        <dd><b>{pctBps(s.buyMedian)}</b> over CoinGecko for the median token; a $100 sell {(s.sellMedian ?? 0) >= 0 ? <>gets <b>{plain(s.sellMedian)}</b> less</> : <>gets <b>{plain(s.sellMedian)}</b> more</>} than CoinGecko's price.</dd>
         <dt>Which issuer you pick</dt>
         <dd>
-          Moves the price by <b>{pctBps(s.gapMedian)}</b> for the median stock and by <b>{pctBps(s.gapP75)}</b> or more for a quarter of the {s.gapStocks} stocks with several issuers.
-          {s.widest && <> Widest among liquid ones: {s.widest.t}, {s.widest.cheap} {pctBps(s.widest.gap)} cheaper than {s.widest.dear}.</>}
+          Moves the price by <b>{plain(s.gapMedian)}</b> for the median stock and by <b>{plain(s.gapP75)}</b> or more for a quarter of the {s.gapStocks} stocks with several issuers.
+          {s.widest && <> Widest among liquid ones: {s.widest.t}, {s.widest.cheap} {plain(s.widest.gap)} cheaper than {s.widest.dear}.</>}
         </dd>
         <dt>Wall Street closed vs open</dt>
         <dd>{s.openMedian != null && s.closedMedian != null

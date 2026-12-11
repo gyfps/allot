@@ -41,5 +41,29 @@ for (const s of order) {
     console.warn(`  ${s.t}: ${e.message}`);
   }
 }
+// A short series (the token listed late) holds back every basket that includes the stock: try the
+// stock's other tokens, one per run, and keep whichever reaches furthest back. Returns are what the
+// back-test uses, so a different token's price level (per token or per share) does not matter.
+out.tried = { ...(prev.tried ?? {}) };
+const yearAgo = Date.now() / 1000 - 335 * 86_400;
+for (const s of [...U.stocks].sort((a, b) => rank(a.t) - rank(b.t))) {
+  if (Date.now() - started > BUDGET) break;
+  const cur = out.closes[s.t];
+  if (cur?.length && cur[0][0] <= yearAgo) continue;
+  const tried = new Set([...(out.tried[s.t] ?? []), out.src[s.t]]);
+  const alt = [...s.tokens].sort((a, b) => (b.v24 ?? 0) - (a.v24 ?? 0)).find((k) => !tried.has(k.id));
+  if (!alt) continue;
+  out.tried[s.t] = [...tried].filter(Boolean);
+  try {
+    const j = await get(`${CG}/coins/${alt.id}/market_chart?vs_currency=usd&days=365&interval=daily`);
+    const m = new Map();
+    for (const [ms, p] of j.prices ?? []) if (p > 0) m.set(day(ms), round(p));
+    const series = [...m.entries()].sort((a, b) => a[0] - b[0]);
+    if (series.length && (!cur?.length || series[0][0] < cur[0][0] - 7 * 86_400) && series.at(-1)[0] >= day(Date.now()) - 3 * 86_400) {
+      out.closes[s.t] = series; out.src[s.t] = alt.id;
+      console.log(`  ${s.t}: longer history from ${alt.id}`);
+    }
+  } catch (e) { console.warn(`  ${s.t} (${alt.id}): ${e.message}`); }
+}
 await writeJson('data/history.json', out);
 console.log(`history for ${Object.keys(out.closes).length} stocks`);
