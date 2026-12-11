@@ -242,3 +242,18 @@ describe('back-test data', () => {
   });
 });
 
+
+import { summarizeSurvey } from './survey';
+
+describe('hourly check summary', () => {
+  it('reads the latest run and the issuer gap', () => {
+    const tok = (mint: string, issuer: string) => ({ id: mint, issuer, sym: mint, mint, dec: 8, mult: 1, p: 1, v24: 2e6, liq: 1e6, pool: 'p', dex: null });
+    const U = { updated: '', sol: 1, stocks: [{ t: 'AAPL', name: 'Apple', kind: 'stock', ref: 1, ch24: 0, tokens: [tok('a', 'xStocks'), tok('b', 'Ondo'), tok('c', 'Remora')] }] } as never;
+    const P = { updated: '', series: { a: [[1000, 20, 30]], b: [[1000, 5, 10]], c: [[1000, 4000, null]] }, units: { a: [0, 3], b: [3, 0] } } as never;
+    const s = summarizeSurvey(U, P)!;
+    expect(s.tokens).toBe(3);
+    expect(s.gapMedian).toBe(15);          // the Remora outlier is not a real choice
+    expect(s.widest).toEqual({ t: 'AAPL', gap: 15, cheap: 'Ondo', dear: 'xStocks' });
+    expect(s.perToken).toBe(1);
+  });
+});

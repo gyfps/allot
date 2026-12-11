@@ -9,6 +9,7 @@ import { ago, COLORS, pct, pctBps, tone, usd, usdShort } from './lib/format';
 import { basketSessionCost } from './lib/insight';
 import { pool, priceLeg, refPrice, type Leg, type Pay } from './lib/pricing';
 import { nextOpen, session, SESSION_LABEL, isRegular } from './lib/session';
+import { summarizeSurvey } from './lib/survey';
 import type { History, Premiums, Stock, Universe } from './lib/types';
 import { connect, disconnect, onWallets, short, type Connected } from './lib/wallet';
 import { LineChart } from './ui/Chart';
@@ -203,6 +204,7 @@ export default function App() {
               </section>
 
               <Backtest H={H} norm={norm} amount={amount} />
+              <SurveyPanel U={U} P={P} />
             </div>
 
             <aside className="panel sticky" aria-labelledby="ticket-h">
@@ -492,4 +494,34 @@ function readLink(byT: Record<string, Stock>): { weights: Weights; usd?: number;
   const usd = Number(q.get('usd'));
   const pay = q.get('pay') === 'SOL' ? 'SOL' : q.get('pay') === 'USDC' ? 'USDC' : undefined;
   return { weights, usd: usd > 0 ? usd : undefined, pay };
+}
+
+function SurveyPanel({ U, P }: { U: Universe | null; P: Premiums | null }) {
+  const s = useMemo(() => summarizeSurvey(U, P), [U, P]);
+  if (!s) return null;
+  const at = new Date(s.at * 1000).toISOString();
+  return (
+    <section className="panel survey" aria-labelledby="sv-h">
+      <header>
+        <h2 id="sv-h">What the hourly check sees</h2>
+        <p>Every hour a job quotes a $100 buy and a $100 sell of each tokenized stock on Jupiter and compares them with CoinGecko. Last run {ago(at)}, {s.tokens} tokens.</p>
+      </header>
+      <dl className="body facts">
+        <dt>A $100 buy costs</dt>
+        <dd><b>{pctBps(s.buyMedian)}</b> over CoinGecko for the median token; a $100 sell {(s.sellMedian ?? 0) >= 0 ? <>gets <b>{pctBps(s.sellMedian)}</b> less</> : <>gets <b>{pctBps(-(s.sellMedian ?? 0))}</b> more</>} than CoinGecko's price.</dd>
+        <dt>Which issuer you pick</dt>
+        <dd>
+          Moves the price by <b>{pctBps(s.gapMedian)}</b> for the median stock and by <b>{pctBps(s.gapP75)}</b> or more for a quarter of the {s.gapStocks} stocks with several issuers.
+          {s.widest && <> Widest among liquid ones: {s.widest.t}, {s.widest.cheap} {pctBps(s.widest.gap)} cheaper than {s.widest.dear}.</>}
+        </dd>
+        <dt>Wall Street closed vs open</dt>
+        <dd>{s.openMedian != null && s.closedMedian != null
+          ? <>Median $100 buy: <b>{pctBps(s.closedMedian)}</b> while closed, <b>{pctBps(s.openMedian)}</b> while open ({s.runs} hourly runs).</>
+          : <>Being measured: {s.runs} hourly run{s.runs === 1 ? '' : 's'} so far; the comparison appears once both sessions are covered.</>}
+        </dd>
+        <dt>CoinGecko's unit</dt>
+        <dd>{s.perToken} of {s.multTokens} dividend-multiplier tokens are quoted per token rather than per share on CoinGecko. Allot learns which from real fills and converts them before comparing.</dd>
+      </dl>
+    </section>
+  );
 }

@@ -12,7 +12,7 @@ Apple, NVIDIA, the S&P 500 and 250 more US stocks and ETFs now trade on Solana a
 4. **One signature.** All legs go to the wallet in one prompt (Wallet Standard `signTransaction` with several transactions) and are executed through Jupiter. The receipt shows the price each leg got against CoinGecko.
 5. **Keep it balanced.** The portfolio tab reads every tokenized stock a wallet holds, values it at CoinGecko prices, shows how far it drifted from the basket, and prices the trades that bring it back (sells first, then buys with the proceeds and any new USDC).
 
-It also tells you **when** to buy: an hourly survey of real Jupiter quotes shows how much more the same trade costs while Wall Street is closed, and a backtest shows what the basket would have done against SPY over the past year.
+It also shows what the market is doing: an hourly check of real Jupiter quotes against CoinGecko for every tokenized stock (what a $100 buy and sell cost, how much the issuer choice moves the price, and how much more the same trade costs while Wall Street is closed), and a back-test of the basket against SPY over the past year.
 
 | The Magnificent 7 for $1,000: cheapest issuer per stock, each price against CoinGecko | A real wallet's holdings, drift and the priced rebalance |
 |---|---|
@@ -27,7 +27,7 @@ It also tells you **when** to buy: an hourly survey of real Jupiter quotes shows
 - Open the live app. The Magnificent 7 basket prices itself within a few seconds: look at the "Issuer used" column (the cheapest issuer per stock, with the others' premiums) and "Cost over fair" in the order panel.
 - Type `25000` as the amount, or switch to *Chips*: thin legs get held back, with the reason.
 - Baskets live in the link, so they can be shared: [SPY ×3 + QQQ for $500](https://gyfps.github.io/allot/#b=SPY:3,QQQ:1&usd=500&pay=USDC).
-- Open **Your portfolio → Open an example wallet**: a real Solana wallet holding 13 tokenized stocks, read-only, with its drift and the rebalancing trades priced live.
+- Open **Your portfolio → Open an example wallet**: a real Solana wallet holding 11 tokenized stocks (13 tokens), read-only, with its drift and the rebalancing trades priced live.
 - To buy for real you need a Solana wallet (Phantom, Solflare, Backpack, Jupiter) with USDC or SOL. Tokenized stocks are not offered to US persons; check your issuer's terms.
 
 ## How it fits together
@@ -66,7 +66,7 @@ This is the track's question, so here is how each number is made.
 | **Backtest** | Buy-and-hold from the first day every leg has a CoinGecko daily close, against SPY over the same days. Legs without a year of history are named. CoinGecko's daily series for thin tokens carry bad prints over weekends and holidays (MU's token closed at $5,255 on July 4 between two closes near $974); closes far off their week's median, and runs of up to 3 days far off both neighbours, are replaced before the curve is drawn. Max drawdown is the largest peak-to-trough fall. |
 | **Session premium** | Median of the hourly survey's buy premiums, split into regular US hours vs every other hour (pre-market, after hours, overnight, weekends, holidays, with the NYSE calendar for 2026–27). |
 
-`web/src/lib/basket.test.ts` covers all of these with 36 unit tests, including the multiplier and CoinGecko-unit cases, the stale-market case, bad prints in history, issuer ties, the guard, the pool sizing formula, rebalancing with and without new cash, and the market calendar across a weekend.
+`web/src/lib/basket.test.ts` covers all of these with 37 unit tests, including the multiplier and CoinGecko-unit cases, the stale-market case, bad prints in history, issuer ties, the guard, the pool sizing formula, rebalancing with and without new cash, and the market calendar across a weekend.
 
 ## Is the risk handled?
 
@@ -110,7 +110,7 @@ cp .env.example .env            # optional: COINGECKO_API_KEY, SOLANA_RPC_URL
 
 # the app (reads the published data from this repo)
 cd web && npm ci && npm run dev  # http://localhost:5173
-npm test                         # 36 unit tests
+npm test                         # 37 unit tests
 
 # the data (optional; writes to data/)
 cd .. && node scripts/universe.mjs && node scripts/history.mjs && node scripts/collect.mjs
