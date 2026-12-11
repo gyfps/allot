@@ -32,8 +32,10 @@ export function basketSessionCost(p: Premiums | null, legs: { mint: string; usd:
   let wo = 0, so = 0, wc = 0, sc = 0, n = 0;
   for (const l of legs) {
     const c = sessionCost(p, l.mint);
-    if (c.open != null) { so += c.open * l.usd; wo += l.usd; }
-    if (c.closed != null) { sc += c.closed * l.usd; wc += l.usd; }
+    // A token needs three hourly runs on each side before its comparison counts.
+    if (c.nOpen < 3 || c.nClosed < 3) continue;
+    so += c.open! * l.usd; wo += l.usd;
+    sc += c.closed! * l.usd; wc += l.usd;
     n += c.nOpen + c.nClosed;
   }
   return { open: wo ? so / wo : null, closed: wc ? sc / wc : null, points: n };
