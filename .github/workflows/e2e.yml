@@ -8,9 +8,10 @@ on:
         default: false
   push:
     branches: [main]
-    paths: ["web/**"]
+    paths: ["web/**", ".github/workflows/e2e.yml"]
 permissions:
   contents: write
+concurrency: { group: e2e, cancel-in-progress: true }
 jobs:
   e2e:
     runs-on: ubuntu-latest
