@@ -1,5 +1,7 @@
-// The per-share reference price for a stock: the volume-weighted median of its issuers' CoinGecko
-// prices, ignoring markets more than 10% away from the rest (stale or broken).
+// The per-share reference price for a stock: the median of its issuers' per-share CoinGecko
+// prices, ignoring markets more than 10% away from the rest (stale or broken). Not volume-weighted:
+// CoinGecko's volume for some issuers counts other chains and mint/redeem flow, and weighting by it
+// let one issuer's price stand for the stock.
 //
 // Prices must be per share first: see cgPerShare below.
 
@@ -7,24 +9,16 @@ export interface PricePoint { p: number; w: number; mult?: number }
 
 const BAND = 0.10;
 
-export function weightedMedian(xs: { v: number; w: number }[]): number | null {
-  const s = xs.filter((x) => Number.isFinite(x.v) && x.v > 0).sort((a, b) => a.v - b.v);
-  if (!s.length) return null;
-  const total = s.reduce((a, x) => a + Math.max(x.w, 1), 0);
-  let acc = 0;
-  for (const x of s) {
-    acc += Math.max(x.w, 1);
-    if (acc >= total / 2) return x.v;
-  }
-  return s[s.length - 1].v;
+export function median(xs: number[]): number | null {
+  const s = [...xs].sort((a, b) => a - b), m = s.length >> 1;
+  return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null;
 }
 
 export function reference(points: PricePoint[]): number | null {
-  const pts = points.filter((x) => x.p > 0 && Number.isFinite(x.p));
-  if (!pts.length) return null;
-  const rough = weightedMedian(pts.map((x) => ({ v: x.p, w: x.w })))!;
-  const near = pts.filter((x) => Math.abs(x.p / rough - 1) < BAND);
-  return weightedMedian((near.length ? near : pts).map((x) => ({ v: x.p, w: x.w })));
+  const ps = points.map((x) => x.p).filter((p) => p > 0 && Number.isFinite(p));
+  const m0 = median(ps);
+  if (m0 == null) return null;
+  return median(ps.filter((p) => Math.abs(p / m0 - 1) < BAND));
 }
 
 /**

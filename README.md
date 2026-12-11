@@ -29,7 +29,7 @@ This is the track's question, so here is how each number is made.
 
 | Number | How it is computed |
 |---|---|
-| **Fair price** (CoinGecko reference) | The volume-weighted median of the stock's tokens' per-share CoinGecko prices (next rows), ignoring any market more than 10% away from the rest. One thin or stale market cannot move it (the NVDA token from Remora trades 40% off; it is ignored). Refreshed live in the browser every minute. |
+| **Fair price** (CoinGecko reference) | The median of the stock's tokens' per-share CoinGecko prices (next rows), ignoring any market more than 10% away from the rest. One thin or stale market cannot move it (the NVDA token from Remora trades 40% off; it is ignored). Refreshed live in the browser every minute. |
 | **Shares received** | Jupiter's `outAmount` in on-chain units, divided by 10^decimals, **times the token's scaled-UI multiplier**. xStocks and Ondo reinvest dividends through a Token-2022 multiplier (1.0038 for AAPLx, 1.039 for ACNon today), so one token is more than one share. The data job reads the multiplier from each mint on chain (`scaledUiAmountConfig`, switching to the new multiplier once its effective time has passed). |
 | **Per-share CoinGecko price** | CoinGecko quotes some of these tokens per share and others per token (ABT on Ondo per share, ACN on Ondo per token, the same day). Read the wrong way, a fair fill looks 2–4% off. The hourly survey compares each token's CoinGecko price with the mid of a real Jupiter buy and sell and keeps a running vote per token; tokens quoted per token are divided by their multiplier before they enter the reference. |
 | **Premium** | Price paid per share ÷ fair price − 1, after Jupiter's fee and price impact. |

@@ -152,17 +152,16 @@ describe('US session', () => {
   });
 });
 
-import { reference, weightedMedian } from './reference';
+import { reference } from './reference';
 import { canTrade } from './basket';
 
 describe('CoinGecko reference', () => {
-  it('is the volume-weighted median', () => {
-    expect(weightedMedian([{ v: 10, w: 1 }, { v: 11, w: 100 }, { v: 12, w: 1 }])).toBe(11);
-    // A thin market at a different price does not move the reference.
-    expect(reference([{ p: 340.9, w: 900_000 }, { p: 341.3, w: 4_400_000 }, { p: 339.9, w: 16_000 }])).toBe(341.3);
+  it('is the median of the issuers', () => {
+    expect(reference([{ p: 340.9, w: 0 }, { p: 341.3, w: 0 }, { p: 339.9, w: 0 }])).toBe(340.9);
+    expect(reference([{ p: 100, w: 0 }, { p: 101, w: 0 }])).toBe(100.5);
   });
   it('ignores a stale market far from the rest', () => {
-    expect(reference([{ p: 127.95, w: 11e6 }, { p: 128.08, w: 2e6 }, { p: 182.47, w: 0 }, { p: 127.77, w: 1e6 }])).toBe(127.95);
+    expect(reference([{ p: 127.95, w: 0 }, { p: 128.08, w: 0 }, { p: 182.47, w: 0 }, { p: 127.77, w: 0 }])).toBe(127.95);
   });
   it('is null without prices', () => {
     expect(reference([])).toBeNull();

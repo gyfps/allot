@@ -1,19 +1,15 @@
-// Same logic as web/src/lib/reference.ts (kept in sync; covered by web tests).
+// Same logic as web/src/lib/reference.ts (kept in sync; covered by web tests): the median of the
+// issuers' per-share CoinGecko prices, ignoring markets more than 10% away from the rest.
 const BAND = 0.10;
-export function weightedMedian(xs) {
-  const s = xs.filter((x) => Number.isFinite(x.v) && x.v > 0).sort((a, b) => a.v - b.v);
-  if (!s.length) return null;
-  const total = s.reduce((a, x) => a + Math.max(x.w || 0, 1), 0);
-  let acc = 0;
-  for (const x of s) { acc += Math.max(x.w || 0, 1); if (acc >= total / 2) return x.v; }
-  return s[s.length - 1].v;
+export function median(xs) {
+  const s = [...xs].sort((a, b) => a - b), m = s.length >> 1;
+  return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null;
 }
 export function reference(points) {
-  const pts = points.filter((x) => x.p > 0 && Number.isFinite(x.p));
-  if (!pts.length) return null;
-  const rough = weightedMedian(pts.map((x) => ({ v: x.p, w: x.w })));
-  const near = pts.filter((x) => Math.abs(x.p / rough - 1) < BAND);
-  return weightedMedian((near.length ? near : pts).map((x) => ({ v: x.p, w: x.w })));
+  const ps = points.map((x) => x.p).filter((p) => p > 0 && Number.isFinite(p));
+  const m0 = median(ps);
+  if (m0 == null) return null;
+  return median(ps.filter((p) => Math.abs(p / m0 - 1) < BAND));
 }
 
 // CoinGecko quotes some multiplier tokens per share and others per token (one token = `mult`
