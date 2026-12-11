@@ -8,6 +8,10 @@ on:
         description: "Rebuild universe and full history"
         type: boolean
         default: false
+      universe:
+        description: "Rebuild the universe now"
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency: { group: data, cancel-in-progress: false }
@@ -25,7 +29,7 @@ jobs:
       - name: Universe (every 6 hours)
         run: |
           H=$(date -u +%H)
-          if [ ! -f data/universe.json ] || [ $((10#$H % 6)) -eq 0 ] || [ "$FULL_HISTORY" = "1" ]; then node scripts/universe.mjs; fi
+          if [ ! -f data/universe.json ] || [ $((10#$H % 6)) -eq 0 ] || [ "$FULL_HISTORY" = "1" ] || [ "${{ github.event.inputs.universe }}" = "true" ]; then node scripts/universe.mjs; fi
       - name: Commit universe
         if: always()
         run: |
