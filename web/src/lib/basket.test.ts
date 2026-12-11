@@ -1,0 +1,153 @@
+import { describe, expect, it } from 'vitest';
+import {
+  backtest, bestQuote, bps, check, DEFAULT_GUARD, drift, equalWeights, maxDrawdown, normalize, priceQuote,
+  rawFor, rebalance, shares, sizeForImpact, splitAmount, summarize,
+} from './basket';
+import type { Token } from './types';
+import { nextOpen, session } from './session';
+
+const tok = (o: Partial<Token> = {}): Token => ({
+  id: 'x', issuer: 'xStocks', sym: 'AAPLx', mint: 'M', dec: 8, mult: 1, p: 200, v24: 1e6, liq: 1e6, pool: 'P', dex: 'raydium', ...o,
+});
+
+describe('weights', () => {
+  it('equal weights sum to one', () => {
+    const w = equalWeights(['A', 'B', 'C']);
+    expect(Object.values(w).reduce((a, b) => a + b, 0)).toBeCloseTo(1);
+  });
+  it('normalize drops zeros and rescales', () => {
+    expect(normalize({ A: 2, B: 0, C: 2 })).toEqual({ A: 0.5, C: 0.5 });
+  });
+  it('split never spends more than the amount', () => {
+    const s = splitAmount(100, equalWeights(['A', 'B', 'C']));
+    expect(Object.values(s).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(100);
+    expect(s.A).toBe(33.33);
+  });
+});
+
+describe('shares and the scaled-UI multiplier', () => {
+  it('counts shares from raw units', () => {
+    expect(shares(150_000_000n, tok())).toBeCloseTo(1.5);
+  });
+  it('applies the multiplier: one unit can be more than one share', () => {
+    // An xStock after a 2-for-1 split: 1 unit on-chain shows as 2 shares.
+    expect(shares(100_000_000n, tok({ mult: 2 }))).toBeCloseTo(2);
+    expect(rawFor(2, tok({ mult: 2 }))).toBe(100_000_000n);
+  });
+  it('a quote ignoring the multiplier would look like a 50% discount', () => {
+    const right = priceQuote(tok({ mult: 2 }), 400, 100_000_000n, 0.1, 200);
+    expect(right.premiumBps).toBeCloseTo(0);
+    const wrong = priceQuote(tok({ mult: 1 }), 400, 100_000_000n, 0.1, 200);
+    expect(wrong.premiumBps).toBeCloseTo(10_000);
+  });
+});
+
+describe('choosing the issuer', () => {
+  it('takes the cheapest price per share', () => {
+    const a = priceQuote(tok({ issuer: 'xStocks' }), 100, 49_000_000n, 0.1, 200);  // 0.49 sh -> $204.08
+    const b = priceQuote(tok({ issuer: 'Ondo', dec: 9 }), 100, 499_000_000n, 0.1, 200); // 0.499 sh -> $200.40
+    expect(bestQuote([a, b])!.token.issuer).toBe('Ondo');
+  });
+  it('breaks a tie with the deeper pool', () => {
+    const a = priceQuote(tok({ issuer: 'xStocks', liq: 5e6 }), 100, 50_000_000n, 0.1, 200);
+    const b = priceQuote(tok({ issuer: 'Backpack', liq: 1e5 }), 100, 50_000_001n, 0.1, 200);
+    expect(bestQuote([a, b])!.token.issuer).toBe('xStocks');
+  });
+  it('ignores empty quotes', () => {
+    expect(bestQuote([priceQuote(tok(), 100, 0n, 0, 200)])).toBeNull();
+  });
+});
+
+describe('guard', () => {
+  it('holds back a leg priced too far over CoinGecko', () => {
+    const q = priceQuote(tok(), 100, 48_000_000n, 0.2, 200); // $208.33, +4.2%
+    const v = check(q, DEFAULT_GUARD);
+    expect(v.ok).toBe(false);
+  });
+  it('holds back a leg that moves the pool too much', () => {
+    const q = priceQuote(tok(), 100, 50_000_000n, 2.5, 200);
+    expect(check(q, DEFAULT_GUARD).ok).toBe(false);
+  });
+  it('passes a fair leg', () => {
+    expect(check(priceQuote(tok(), 100, 49_950_000n, 0.1, 200), DEFAULT_GUARD).ok).toBe(true);
+  });
+  it('bps', () => {
+    expect(bps(101, 100)).toBeCloseTo(100);
+  });
+});
+
+describe('pool sizing', () => {
+  it('matches the constant-product impact', () => {
+    const R = 1_000_000, Q = R / 2;
+    const s = sizeForImpact(R, 1);
+    expect(((1 + s / Q) ** 2 - 1) * 100).toBeCloseTo(1, 6);
+  });
+});
+
+describe('summary', () => {
+  it('weights the premium by dollars', () => {
+    const legs = [
+      { q: { usdIn: 100, premiumBps: 100 } as never, ok: true },
+      { q: { usdIn: 300, premiumBps: 0 } as never, ok: true },
+      { q: { usdIn: 999, premiumBps: 900 } as never, ok: false },
+    ];
+    const s = summarize(legs);
+    expect(s.usd).toBe(400);
+    expect(s.costUsd).toBeCloseTo(100 - 100 / 1.01, 6);
+  });
+});
+
+describe('rebalance', () => {
+  it('sells the overweight, buys the underweight, sells first', () => {
+    const t = rebalance([{ t: 'A', usd: 70 }, { t: 'B', usd: 30 }], { A: 0.5, B: 0.5 });
+    expect(t).toEqual([{ t: 'A', side: 'sell', usd: 20 }, { t: 'B', side: 'buy', usd: 20 }]);
+  });
+  it('leaves positions inside the band alone', () => {
+    expect(rebalance([{ t: 'A', usd: 51 }, { t: 'B', usd: 49 }], { A: 0.5, B: 0.5 })).toEqual([]);
+  });
+  it('puts new cash to work', () => {
+    const t = rebalance([{ t: 'A', usd: 50 }], { A: 0.5, B: 0.5 }, 50);
+    expect(t).toEqual([{ t: 'B', side: 'buy', usd: 50 }]);
+  });
+  it('sells what is no longer in the basket', () => {
+    const t = rebalance([{ t: 'A', usd: 50 }, { t: 'C', usd: 50 }], { A: 1 });
+    expect(t[0]).toEqual({ t: 'C', side: 'sell', usd: 50 });
+  });
+  it('drift in points', () => {
+    expect(drift([{ t: 'A', usd: 70 }, { t: 'B', usd: 30 }], { A: 0.5, B: 0.5 }).A).toBeCloseTo(20);
+  });
+});
+
+describe('backtest', () => {
+  const d = (i: number) => 1_700_000_000 + i * 86_400;
+  const closes = {
+    A: [[d(0), 10], [d(1), 11], [d(2), 12]] as [number, number][],
+    B: [[d(1), 100], [d(2), 90]] as [number, number][],
+  };
+  it('starts when every leg has a price', () => {
+    const r = backtest(closes, { A: 0.5, B: 0.5 }, 100);
+    expect(r.start).toBe(d(1));
+    expect(r.points[0].value).toBeCloseTo(100);
+    // A +9.09%, B −10% on $50 each
+    expect(r.points[1].value).toBeCloseTo(50 * 12 / 11 + 50 * 0.9);
+  });
+  it('reports legs without history', () => {
+    expect(backtest(closes, { A: 0.5, Z: 0.5 }, 100).missing).toEqual(['Z']);
+  });
+  it('max drawdown', () => {
+    expect(maxDrawdown([{ t: 0, value: 100 }, { t: 1, value: 120 }, { t: 2, value: 90 }, { t: 3, value: 130 }])).toBeCloseTo(0.25);
+  });
+});
+
+describe('US session', () => {
+  it('knows the regular session in New York time', () => {
+    expect(session(new Date('2026-12-14T15:00:00Z'))).toBe('open');      // Mon 10:00 ET
+    expect(session(new Date('2026-12-14T22:00:00Z'))).toBe('after');     // Mon 17:00 ET
+    expect(session(new Date('2026-12-12T15:00:00Z'))).toBe('weekend');   // Sat
+    expect(session(new Date('2026-12-25T15:00:00Z'))).toBe('holiday');   // Christmas
+    expect(session(new Date('2026-12-15T06:00:00Z'))).toBe('overnight'); // Tue 01:00 ET
+  });
+  it('finds the next open across a weekend', () => {
+    expect(nextOpen(new Date('2026-12-12T15:00:00Z')).toISOString()).toBe('2026-12-14T14:30:00.000Z');
+  });
+});

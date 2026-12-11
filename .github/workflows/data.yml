@@ -1,0 +1,43 @@
+name: data
+on:
+  schedule:
+    - cron: "17 * * * *"        # every hour: fair-price survey
+  workflow_dispatch:
+    inputs:
+      full:
+        description: "Rebuild universe and full history"
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency: { group: data, cancel-in-progress: false }
+jobs:
+  data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
+      FULL_HISTORY: ${{ github.event.inputs.full == 'true' && '1' || '' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - name: Universe (every 6 hours)
+        run: |
+          H=$(date -u +%H)
+          if [ ! -f data/universe.json ] || [ $((10#$H % 6)) -eq 0 ] || [ "$FULL_HISTORY" = "1" ]; then node scripts/universe.mjs; fi
+      - name: History (daily)
+        run: |
+          H=$(date -u +%H)
+          if [ ! -f data/history.json ] || [ "$H" = "22" ] || [ "$FULL_HISTORY" = "1" ]; then node scripts/history.mjs; fi
+      - name: Fair-price survey
+        run: node scripts/collect.mjs
+      - name: Commit
+        run: |
+          git config user.name allot-bot
+          git config user.email allot-bot@users.noreply.github.com
+          git add data
+          git diff --cached --quiet && exit 0
+          git commit -qm "data $(date -u +%FT%H:%MZ)"
+          for i in 1 2 3; do git pull -q --rebase -X theirs origin main && git push -q && exit 0; sleep 5; done
+          exit 1
