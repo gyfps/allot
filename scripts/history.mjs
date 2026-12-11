@@ -1,5 +1,5 @@
-// Daily closes for the backtest: one year of CoinGecko history per stock, from its most-traded
-// token, topped up incrementally on later runs. Writes data/history.json.
+// Daily closes for the backtest: one year of CoinGecko history per stock, from one of its
+// tokens (see `lead`), topped up incrementally on later runs. Writes data/history.json.
 //
 //   node scripts/history.mjs        (FULL_HISTORY=1 refetches the whole year)
 
@@ -15,12 +15,17 @@ const BUDGET = Number(process.env.HISTORY_BUDGET_MIN || 20) * 60_000;
 const started = Date.now();
 const day = (ms) => Math.floor(ms / 86_400_000) * 86_400;
 
-// Missing or stale stocks first.
+// The app's starting sets first (SPY is the benchmark), then missing or stale stocks.
+const PRESET = ['SPY', 'AAPL', 'MSFT', 'NVDA', 'GOOGL', 'AMZN', 'META', 'TSLA', 'AMD', 'AVGO', 'TSM', 'INTC', 'MU', 'QCOM', 'ARM',
+  'QQQ', 'VTI', 'IWM', 'KO', 'PEP', 'PG', 'JNJ', 'XOM', 'CVX', 'ABBV', 'MCD', 'COIN', 'MSTR', 'HOOD', 'CRCL', 'GLXY'];
+const rank = (t) => (PRESET.includes(t) ? PRESET.indexOf(t) : 1e3);
 const lastOf = (t) => prev.closes?.[t]?.at(-1)?.[0] ?? 0;
-const order = [...U.stocks].sort((a, b) => lastOf(a.t) - lastOf(b.t));
+const order = [...U.stocks].sort((a, b) => (lastOf(a.t) - lastOf(b.t)) || (rank(a.t) - rank(b.t)));
 for (const s of order) {
   if (Date.now() - started > BUDGET) { console.log('time budget reached; the rest next run'); break; }
-  const lead = [...s.tokens].sort((a, b) => (b.v24 ?? 0) - (a.v24 ?? 0))[0];
+  // Keep the token we started with; otherwise xStocks (the longest history on Solana), else the most traded.
+  const lead = s.tokens.find((k) => k.id === prev.src?.[s.t]) ?? s.tokens.find((k) => k.issuer === 'xStocks')
+    ?? [...s.tokens].sort((a, b) => (b.v24 ?? 0) - (a.v24 ?? 0))[0];
   if (!lead) continue;
   const old = prev.src?.[s.t] === lead.id ? prev.closes?.[s.t] ?? [] : [];
   // Already has yesterday's close: nothing to do until tomorrow.
