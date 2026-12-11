@@ -87,6 +87,16 @@ try {
       await shot('07-rebalance');
     });
   }
+  await step('mobile', async () => {
+    const m = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+    const p = await m.newPage();
+    await p.goto(URL); await p.getByText('Cost over fair').waitFor({ timeout: 120_000 });
+    await p.locator('.spin').first().waitFor({ state: 'detached', timeout: 120_000 }).catch(() => {});
+    await p.screenshot({ path: `${out}/08-mobile.png`, fullPage: true });
+    const wide = await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    if (wide) log.push('note page scrolls sideways on mobile');
+    await m.close();
+  });
 } catch { fail = true; }
 await writeFile(`${out}/log.txt`, log.join('\n'));
 await ctx.close(); await browser.close();
