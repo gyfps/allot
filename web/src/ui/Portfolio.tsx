@@ -3,7 +3,7 @@ import type { Wallet } from '@wallet-standard/base';
 import { drift, normalize, rawFor, rebalance, shares as sharesOf, type Guard, type Holding, type Trade, type Weights } from '../lib/basket';
 import { execute, holdings as loadHoldings, impactPct, order, USDC, type Holdings } from '../lib/jupiter';
 import { livePrices } from '../lib/data';
-import { priceLeg } from '../lib/pricing';
+import { pool, priceLeg } from '../lib/pricing';
 import type { Stock, Token, Universe } from '../lib/types';
 import { b64ToBytes, bytesToB64, signAll, type Connected } from '../lib/wallet';
 import { COLORS, pctBps, tone, usd } from '../lib/format';
@@ -71,28 +71,31 @@ export function Portfolio({ U, wallet, wallets, onConnect, target, guard }: {
 
   async function pricePlan() {
     setBusy('pricing'); setErr(null);
-    const out: Step[] = [];
-    for (const trade of plan) {
+    const out: (Step | undefined)[] = new Array(plan.length);
+    const show = () => setSteps(out.filter((x): x is Step => !!x));
+    // Two at a time; each trade is quoted against the live CoinGecko reference.
+    await pool(plan, 2, async (trade, i) => {
       const stock = byT[trade.t];
       const ref = refOf(stock);
       if (trade.side === 'sell') {
         const pos = positions.filter((p) => p.stock.t === trade.t).sort((a, b) => b.value - a.value)[0];
-        if (!pos) { out.push({ trade, stock, error: 'not held' }); continue; }
+        if (!pos) { out[i] = { trade, stock, error: 'not held' }; show(); return; }
         let raw = rawFor(trade.usd / ref, pos.token);
         if (raw > pos.raw || trade.usd >= pos.value * 0.995) raw = pos.raw;
         try {
           const o = await order(pos.token.mint, USDC, raw);
           const got = Number(o.outAmount) / 1e6;
           const worth = sharesOf(raw, pos.token) * ref;
-          out.push({ trade, stock, token: pos.token, raw, quoteUsd: got, bps: (1 - got / worth) * 10_000 });
-        } catch (e) { out.push({ trade, stock, token: pos.token, raw, error: (e as Error).message }); }
+          out[i] = { trade, stock, token: pos.token, raw, quoteUsd: got, bps: (1 - got / worth) * 10_000 };
+        } catch (e) { out[i] = { trade, stock, token: pos.token, raw, error: (e as Error).message }; }
       } else {
         const leg = await priceLeg(stock, trade.usd, ref, 'USDC', null, guard);
-        if (leg.best && leg.verdict.ok) out.push({ trade, stock, token: leg.best.token, quoteUsd: trade.usd, bps: leg.best.premiumBps });
-        else out.push({ trade, stock, error: leg.verdict.ok ? 'no route' : leg.verdict.why });
+        out[i] = leg.best && leg.verdict.ok
+          ? { trade, stock, token: leg.best.token, quoteUsd: trade.usd, bps: leg.best.premiumBps }
+          : { trade, stock, error: leg.verdict.ok ? 'no route' : leg.verdict.why };
       }
-      setSteps([...out]);
-    }
+      show();
+    });
     setBusy(null);
   }
 
@@ -146,6 +149,7 @@ export function Portfolio({ U, wallet, wallets, onConnect, target, guard }: {
 
   const sells = steps?.filter((s) => s.trade.side === 'sell') ?? [];
   const buys = steps?.filter((s) => s.trade.side === 'buy') ?? [];
+  const ready = (xs: Step[]) => xs.filter((s) => s.token && !s.error).length;
   return (
     <div className="grid">
       <section className="panel">
@@ -223,10 +227,10 @@ export function Portfolio({ U, wallet, wallets, onConnect, target, guard }: {
                   );
                 })}
               </ul>
-              {!steps && <button className="btn big" style={{ marginTop: 12 }} disabled={!!busy} onClick={pricePlan}>{busy ? 'Pricing…' : 'Price the trades'}</button>}
+              {(!steps || busy === 'pricing') && <button className="btn big" style={{ marginTop: 12 }} disabled={!!busy} onClick={pricePlan}>{busy === 'pricing' ? `Pricing ${steps?.length ?? 0} of ${plan.length}…` : 'Price the trades'}</button>}
               {steps && !wallet && <div className="note plain" style={{ marginTop: 12 }}>Read-only: connect this wallet to send the trades.</div>}
-              {steps && wallet && sells.length > 0 && <button className="btn primary big" style={{ marginTop: 12 }} disabled={!!busy || sells.every((s) => s.status === 'done')} onClick={() => run('sell')}>{busy === 'selling' ? 'Approve in your wallet…' : `1 · Sell ${sells.length}`}</button>}
-              {steps && wallet && buys.length > 0 && <button className="btn primary big" style={{ marginTop: 8 }} disabled={!!busy || (sells.length > 0 && !sells.every((s) => s.status === 'done'))} onClick={() => run('buy')}>{busy === 'buying' ? 'Approve in your wallet…' : `${sells.length ? '2' : '1'} · Buy ${buys.length}`}</button>}
+              {steps && busy !== 'pricing' && wallet && sells.length > 0 && <button className="btn primary big" style={{ marginTop: 12 }} disabled={!!busy || sells.every((s) => s.status === 'done')} onClick={() => run('sell')}>{busy === 'selling' ? 'Approve in your wallet…' : `1 · Sell ${ready(sells)}`}</button>}
+              {steps && busy !== 'pricing' && wallet && buys.length > 0 && <button className="btn primary big" style={{ marginTop: 8 }} disabled={!!busy || (sells.length > 0 && !sells.every((s) => s.status === 'done'))} onClick={() => run('buy')}>{busy === 'buying' ? 'Approve in your wallet…' : `${sells.length ? '2' : '1'} · Buy ${ready(buys)}`}</button>}
               <p className="muted small">Each pill is what the trade costs against CoinGecko's price: the premium paid on a buy, the discount taken on a sell.</p>
             </>
           )}
