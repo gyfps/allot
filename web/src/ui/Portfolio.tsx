@@ -153,7 +153,7 @@ export function Portfolio({ U, wallet, wallets, onConnect, target, guard }: {
       <section className="panel">
         <header>
           <h2>Holdings{!wallet && <> · <span className="muted">read-only {owner.slice(0, 4)}…{owner.slice(-4)}</span> <button className="btn ghost small" onClick={() => setWatch('')}>change</button></>}</h2>
-          <p>{positions.length} tokenized stocks · {usd(total)} at CoinGecko prices · {usd(usdc)} USDC</p>
+          <p>{hold.length ? new Set(hold.map((x) => x.t)).size : 0} tokenized stocks{positions.length > new Set(hold.map((x) => x.t)).size ? ` (${positions.length} tokens)` : ''} · {usd(total)} at CoinGecko prices · {usd(usdc)} USDC</p>
         </header>
         <div className="body">
           {err && <div className="note stop">{err}</div>}
