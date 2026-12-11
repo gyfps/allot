@@ -13,7 +13,7 @@ const OWNER = process.env.DEMO_OWNER || 'CckkBNtGaSb61k4y1uzG7WFgerhExf7b82Z8NU4
 const out = 'e2e/demo';
 await mkdir(`${out}/frames`, { recursive: true });
 
-const W = 1600, H = 900;
+const W = 1600, H = 750; // page frames come out at 1920×900; captions get their own 180 px band below
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1.2 });
 await ctx.addInitScript((owner) => {
@@ -46,19 +46,15 @@ page.on('pageerror', (e) => log.push(`[pageerror] ${e.message}`));
 // Screencast.
 const cdp = await ctx.newCDPSession(page);
 const frames = [];
-cdp.on('Page.screencastFrame', async ({ data, metadata, sessionId }) => {
+cdp.on('Page.screencastFrame', async ({ data, sessionId }) => {
   const i = frames.length;
-  frames.push(metadata.timestamp);
+  frames.push(Date.now() / 1000);
   writeFile(`${out}/frames/${String(i).padStart(5, '0')}.jpg`, Buffer.from(data, 'base64'));
   await cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
 });
 
 // Caption bar and highlight ring, drawn in the page.
 const OVERLAY = `
-  #demo-cap{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);max-width:1100px;z-index:99999;
-    background:rgba(14,23,38,.94);color:#fff;font:500 26px/1.35 'IBM Plex Sans',sans-serif;padding:16px 26px;border-radius:12px;
-    box-shadow:0 10px 30px rgba(14,23,38,.25);transition:opacity .25s;text-wrap:balance;text-align:center}
-  #demo-cap b{color:#7EE0B5;font-weight:600}
   .demo-ring{outline:4px solid #E2A229 !important;outline-offset:4px;border-radius:10px;transition:outline-color .2s}
   #demo-card{position:fixed;inset:0;z-index:100000;background:#EDF0F4;display:grid;place-items:center;text-align:center;color:#0E1726}
   #demo-card h1{font:700 76px/1.02 'IBM Plex Sans Condensed',sans-serif;letter-spacing:-.02em;margin:0 0 22px;max-width:1100px}
@@ -68,12 +64,8 @@ const OVERLAY = `
 `;
 const MARK = '<svg viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0E1726"/><rect x="10" y="24" width="16" height="16" rx="3" fill="#2F6FED"/><rect x="28" y="24" width="11" height="16" rx="3" fill="#1C9A6C"/><rect x="41" y="24" width="7" height="16" rx="3" fill="#E2A229"/><rect x="50" y="24" width="4" height="16" rx="2" fill="#E0533D"/></svg>';
 const setup = () => page.addStyleTag({ content: OVERLAY });
-const cap = (html) => page.evaluate((h) => {
-  let el = document.getElementById('demo-cap');
-  if (!h) { el?.remove(); return; }
-  if (!el) { el = document.createElement('div'); el.id = 'demo-cap'; document.body.appendChild(el); }
-  el.innerHTML = h;
-}, html);
+const captions = []; // [wall-clock seconds, html | null]
+const cap = async (html) => { captions.push([Date.now() / 1000, html ?? null]); };
 const ring = (sel) => page.evaluate((s) => {
   document.querySelectorAll('.demo-ring').forEach((e) => e.classList.remove('demo-ring'));
   if (s) document.querySelector(s)?.classList.add('demo-ring');
@@ -100,7 +92,7 @@ await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 90, maxWidth: 
 const t0 = Date.now();
 const mark = (name) => log.push(`${((Date.now() - t0) / 1000).toFixed(1)}s ${name}`);
 
-mark('title'); await wait(4500); await card(null);
+mark('title'); await cap('Built for the CoinGecko × Superteam <b>Long Tail</b> hackathon · Trading &amp; Financial Markets'); await wait(4500); await card(null);
 
 mark('problem');
 await cap('250+ US stocks trade on Solana, but each comes from <b>3–4 issuers</b> with their own price. Which token is the cheap one?');
@@ -175,21 +167,47 @@ if (await price.count()) {
 }
 
 mark('end');
-await cap(null); await ring(null);
+await cap('Prices and history from the <b>CoinGecko API</b> · swaps through <b>Jupiter</b> on Solana'); await ring(null);
 await card(`<div><div class="m">${MARK}Allot</div><h1>gyfps.github.io/allot</h1><p>Prices and history: CoinGecko API · Swaps: Jupiter · Open source: github.com/gyfps/allot</p></div>`);
 await wait(5000);
 mark('done');
 
+const stop = Date.now() / 1000;
 await cdp.send('Page.stopScreencast');
 await wait(300);
-// ffmpeg concat list: each frame lasts until the next one.
+// ffmpeg concat list: each frame lasts until the next one; the last until the recording stopped.
 const lines = [];
 for (let i = 0; i < frames.length; i++) {
-  const d = i + 1 < frames.length ? frames[i + 1] - frames[i] : 0.5;
+  const d = (i + 1 < frames.length ? frames[i + 1] : stop) - frames[i];
   lines.push(`file 'frames/${String(i).padStart(5, '0')}.jpg'`, `duration ${Math.max(d, 0.001).toFixed(4)}`);
 }
 lines.push(`file 'frames/${String(frames.length - 1).padStart(5, '0')}.jpg'`);
 await writeFile(`${out}/frames.txt`, lines.join('\n'));
+
+// Caption band: one 1920×180 image per caption, rendered with the app's fonts, timed like the frames.
+await mkdir(`${out}/caps`, { recursive: true });
+const band = await browser.newPage({ viewport: { width: 1920, height: 180 }, deviceScaleFactor: 1 });
+await band.setContent(`<html><head><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@500;600&display=block" rel="stylesheet"><style>
+  html,body{margin:0;width:1920px;height:180px;background:#0E1726;overflow:hidden}
+  div{height:180px;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 160px;box-sizing:border-box;
+    color:#fff;font:500 38px/1.3 'IBM Plex Sans',sans-serif;text-wrap:balance}
+  b{color:#7EE0B5;font-weight:600}
+</style></head><body><div id="c"></div></body></html>`);
+await band.evaluate(() => document.fonts.ready);
+const t0c = frames[0] ?? stop;
+const capLines = [];
+const timeline = [[t0c, null], ...captions.filter(([t]) => t >= t0c), [stop, null]];
+for (let i = 0; i < timeline.length - 1; i++) {
+  const [t, html] = timeline[i];
+  const d = timeline[i + 1][0] - t;
+  if (d <= 0) continue;
+  await band.evaluate((h) => { document.getElementById('c').innerHTML = h ?? ''; }, html);
+  const f = `caps/${String(i).padStart(3, '0')}.png`;
+  await band.screenshot({ path: `${out}/${f}` });
+  capLines.push(`file '${f}'`, `duration ${d.toFixed(4)}`);
+}
+capLines.push(capLines.at(-2));
+await writeFile(`${out}/caps.txt`, capLines.join('\n'));
 await writeFile(`${out}/log.txt`, log.join('\n'));
 console.log(log.join('\n'));
 await ctx.close(); await browser.close();
