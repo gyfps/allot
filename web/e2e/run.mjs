@@ -83,7 +83,7 @@ try {
     await page.getByLabel('Amount in US dollars').fill('25000'); await page.waitForTimeout(1500); await settled();
   });
   await step('backtest', async () => { await page.getByText('If you had bought this basket').scrollIntoViewIfNeeded(); await shot('04-backtest'); });
-  await step('hourly check', async () => { await page.getByText('What the hourly check sees').scrollIntoViewIfNeeded(); await shot('04b-survey'); });
+  await step('hourly check', async () => { await page.getByText('What the hourly check sees').scrollIntoViewIfNeeded(); await page.locator('section.survey').screenshot({ path: `${out}/04b-survey.png` }); });
   if (OWNER) {
     await step('connect', async () => { await page.getByRole('button', { name: /Connect/ }).first().click(); await page.getByText(OWNER.slice(0, 4) + '…').waitFor({ timeout: 10_000 }); await shot('05-connected'); });
     await step('portfolio', async () => {
