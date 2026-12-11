@@ -30,6 +30,25 @@ It also tells you **when** to buy: an hourly survey of real Jupiter quotes shows
 - Open **Your portfolio → Open an example wallet**: a real Solana wallet holding 13 tokenized stocks, read-only, with its drift and the rebalancing trades priced live.
 - To buy for real you need a Solana wallet (Phantom, Solflare, Backpack, Jupiter) with USDC or SOL. Tokenized stocks are not offered to US persons; check your issuer's terms.
 
+## How it fits together
+
+```mermaid
+flowchart LR
+  subgraph hourly["GitHub Actions, every hour"]
+    U["universe.mjs<br/>CoinGecko coins/list, coins/markets, rwas/markets<br/>GeckoTerminal pools · Solana RPC mint extensions"]
+    Hs["history.mjs<br/>CoinGecko market_chart"]
+    S["collect.mjs<br/>Jupiter buy + sell per token<br/>learns CoinGecko's unit per token"]
+  end
+  U --> D[("data/*.json<br/>in this repo")]
+  Hs --> D
+  S --> D
+  D --> A["Allot in the browser<br/>(GitHub Pages, no backend)"]
+  CG["CoinGecko simple/price<br/>live reference"] --> A
+  A -- "quote every issuer" --> J["Jupiter Ultra<br/>/order"]
+  A -- "one prompt, all legs" --> W["Your wallet<br/>Wallet Standard signTransaction"]
+  W --> X["Jupiter Ultra /execute"] --> SOL[("Solana")]
+```
+
 ## Are the numbers right?
 
 This is the track's question, so here is how each number is made.
