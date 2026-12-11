@@ -5,8 +5,8 @@
 //
 //   node scripts/collect.mjs
 
-import { reference } from './reference.mjs';
-import { CG, JUP, USDC, get, readJson, writeJson, round, median, sleep } from './lib.mjs';
+import { reference, cgUnit, cgPerShare, unitVote } from './reference.mjs';
+import { CG, JUP, USDC, get, readJson, writeJson, round, sleep } from './lib.mjs';
 
 const U = await readJson('data/universe.json', null);
 if (!U) throw new Error('run universe.mjs first');
@@ -33,28 +33,52 @@ async function out(inputMint, outputMint, amount) {
 }
 
 const P = await readJson('data/premiums.json', { series: {} });
+P.units ??= {};
 const ts = Math.floor(Date.now() / 1000);
+const canTrade = (k) => (k.pool && k.liq > 0) || (k.issuer === 'Ondo' && k.v24 > 0); // same rule as the app
 let n = 0;
 for (const s of U.stocks) {
-  // Today's per-share reference from the issuers' CoinGecko prices (scripts/reference.mjs).
-  const ref = reference(s.tokens.filter((k) => px[k.id]?.usd).map((k) => ({ p: px[k.id].usd, mult: k.mult, w: k.v24 })));
-  if (!ref) continue;
+  // 1. Real fills, in dollars per share: buy $100, and sell about $100 worth.
+  const fills = [];
   for (const k of s.tokens) {
-    // AMM pool, or Ondo (quoted by RFQ market makers, no pool) — same rule as the app's canTrade().
-    if (!((k.pool && k.liq > 0) || (k.issuer === 'Ondo' && k.v24 > 0))) continue;
-    const unit = (raw) => (Number(raw) / 10 ** k.dec) * (k.mult || 1);
+    const p = px[k.id]?.usd;
+    if (!canTrade(k) || !p) continue;
+    const perShare = (raw) => (Number(raw) / 10 ** k.dec) * (k.mult || 1);
     const bought = await out(USDC, k.mint, BigInt(SIZE * 1e6));
     await sleep(1100);
-    const sellRaw = BigInt(Math.floor(((SIZE / ref) / (k.mult || 1)) * 10 ** k.dec));
+    const sellRaw = BigInt(Math.floor((SIZE / p) * 10 ** k.dec)); // ~$100 whichever unit p is in
     const got = await out(k.mint, USDC, sellRaw);
     await sleep(1100);
-    const buyBps = bought ? round((SIZE / unit(bought) / ref - 1) * 10_000, 4) : null;
-    const sellBps = got ? round((1 - (Number(got) / 1e6) / (unit(sellRaw) * ref)) * 10_000, 4) : null;
-    (P.series[k.mint] ??= []).push([ts, buyBps, sellBps]);
-    P.series[k.mint] = P.series[k.mint].slice(-KEEP);
+    const buy = bought ? SIZE / perShare(bought) : null;
+    const sell = got ? Number(got) / 1e6 / perShare(sellRaw) : null;
+    fills.push({ k, p, buy, sell });
+  }
+  // 2. Learn each token's CoinGecko unit from the mid of its fills (votes decay: last ~48 kept).
+  for (const f of fills) {
+    const mid = f.buy && f.sell ? (f.buy + f.sell) / 2 : null;
+    const v = unitVote(f.p, f.k.mult, mid);
+    if (!v) continue;
+    const c = (P.units[f.k.mint] ??= [0, 0]);
+    c[v === 'token' ? 1 : 0]++;
+    if (c[0] + c[1] > 48) { c[0] *= 0.9; c[1] *= 0.9; }
+    P.units[f.k.mint] = c.map((x) => round(x, 4));
+  }
+  // 3. Per-share reference, then each token's premium against it.
+  const ref = reference(s.tokens.filter((k) => px[k.id]?.usd).map((k) => ({
+    p: cgPerShare(px[k.id].usd, k.mult, cgUnit(P.units[k.mint])), w: k.v24 ?? 0,
+  })));
+  if (!ref) continue;
+  for (const f of fills) {
+    const buyBps = f.buy ? round((f.buy / ref - 1) * 10_000, 4) : null;
+    const sellBps = f.sell ? round((1 - f.sell / ref) * 10_000, 4) : null;
+    (P.series[f.k.mint] ??= []).push([ts, buyBps, sellBps]);
+    P.series[f.k.mint] = P.series[f.k.mint].slice(-KEEP);
     n++;
   }
+  // Keep the universe's view of the unit current for the app.
+  for (const k of s.tokens) if (cgUnit(P.units[k.mint]) === 'token') k.cgUnit = 'token'; else delete k.cgUnit;
 }
 P.updated = new Date().toISOString();
 await writeJson('data/premiums.json', P);
-console.log(`surveyed ${n} tokens`);
+await writeJson('data/universe.json', U);
+console.log(`surveyed ${n} tokens; ${Object.values(P.units).filter((c) => c[1] > c[0]).length} quoted per token on CoinGecko`);

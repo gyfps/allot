@@ -6,7 +6,7 @@ import { bestQuote, check, priceQuote, type Guard, type LegQuote, type Verdict }
 import { impactPct, order, routeLabel, SOL, USDC, type Order } from './jupiter';
 import type { Stock, Token } from './types';
 import { tradable } from './basket';
-import { reference } from './reference';
+import { cgPerShare, reference } from './reference';
 
 export type Pay = 'USDC' | 'SOL';
 export const payMint = (p: Pay) => (p === 'USDC' ? USDC : SOL);
@@ -29,7 +29,7 @@ export interface Leg {
  * reference.ts for how multipliers and stale markets are handled). Falls back to the data job's value.
  */
 export function refPrice(s: Stock, live: Record<string, number>): number | null {
-  const pts = s.tokens.filter((k) => live[k.id]).map((k) => ({ p: live[k.id], mult: k.mult, w: k.v24 ?? 0 }));
+  const pts = s.tokens.filter((k) => live[k.id]).map((k) => ({ p: cgPerShare(live[k.id], k.mult, k.cgUnit), w: k.v24 ?? 0 }));
   return reference(pts) ?? s.ref;
 }
 

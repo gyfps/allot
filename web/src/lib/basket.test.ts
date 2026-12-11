@@ -178,3 +178,22 @@ describe('what can be bought', () => {
     expect(canTrade(k({ issuer: 'Ondo', v24: 0 }))).toBe(false);
   });
 });
+
+import { cgPerShare, unitVote } from './reference';
+
+describe('CoinGecko unit (per share or per token)', () => {
+  // Fills from Dec 11: ABT on Ondo (mult 1.0203) fills at $104.45/share, CoinGecko says 104.48;
+  // ACN on Ondo (mult 1.0391) fills at $236.96/share, CoinGecko says 243.02: 1.3% off read per
+  // token, 2.6% off read per share.
+  it('learns which unit a CoinGecko price is in', () => {
+    expect(unitVote(104.48, 1.0203, 104.45)).toBe('share');
+    expect(unitVote(243.02, 1.0391, 236.96)).toBe('token');
+  });
+  it('cannot tell when the multiplier is about 1', () => {
+    expect(unitVote(341.3, 1.0005, 341.5)).toBeNull();
+  });
+  it('converts per-token prices to per share', () => {
+    expect(cgPerShare(243.02, 1.0391, 'token')).toBeCloseTo(233.88, 2);
+    expect(cgPerShare(104.48, 1.0203)).toBe(104.48);
+  });
+});

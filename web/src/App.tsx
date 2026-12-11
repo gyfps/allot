@@ -331,7 +331,7 @@ function LegsTable({ tickers, byT, norm, weights, color, legOf, refOf, onWeight,
 }) {
   if (!tickers.length) return null;
   return (
-    <table className="legs">
+    <div className="table-wrap"><table className="legs">
       <thead>
         <tr>
           <th>Stock</th><th className="num">Weight</th><th className="num">CoinGecko</th><th>Issuer used</th><th className="num">vs CoinGecko</th><th className="sr">Remove</th>
@@ -382,7 +382,7 @@ function LegsTable({ tickers, byT, norm, weights, color, legOf, refOf, onWeight,
           );
         })}
       </tbody>
-    </table>
+    </table></div>
   );
 }
 

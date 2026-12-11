@@ -15,3 +15,16 @@ export function reference(points) {
   const near = pts.filter((x) => Math.abs(x.p / rough - 1) < BAND);
   return weightedMedian((near.length ? near : pts).map((x) => ({ v: x.p, w: x.w })));
 }
+
+// CoinGecko quotes some multiplier tokens per share and others per token (one token = `mult`
+// shares). The hourly survey learns which, per token, by comparing CoinGecko's price with the
+// mid of real Jupiter buy and sell fills; `units[mint] = [shareVotes, tokenVotes]`.
+export const cgUnit = (votes) => (votes && votes[1] > votes[0] ? 'token' : 'share');
+export const cgPerShare = (p, mult, unit) => (unit === 'token' ? p / (mult || 1) : p);
+/** The vote one observation casts, or null when it cannot tell. midPerShare: Jupiter mid, per share. */
+export function unitVote(p, mult, midPerShare) {
+  if (!p || !midPerShare || Math.abs((mult || 1) - 1) < 0.002) return null;
+  const asShare = Math.abs(p / midPerShare - 1), asToken = Math.abs(p / mult / midPerShare - 1);
+  if (Math.abs(asShare - asToken) < 0.002) return null;
+  return asToken < asShare ? 'token' : 'share';
+}

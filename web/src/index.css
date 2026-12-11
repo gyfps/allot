@@ -188,3 +188,7 @@ button.link {
   text-underline-offset: 2px; cursor: pointer;
 }
 button.link:hover { color: var(--fair); }
+
+/* Grid children may shrink below their content; wide tables scroll inside their panel. */
+.grid > *, .stack > * { min-width: 0; }
+.table-wrap { overflow-x: auto; }

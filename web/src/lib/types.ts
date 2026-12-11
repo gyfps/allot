@@ -10,7 +10,9 @@ export interface Token {
    * on-chain unit can stand for more than one share. 1 when the mint has no such extension.
    */
   mult: number;
-  p: number | null;      // CoinGecko price, USD per share (UI token)
+  p: number | null;      // CoinGecko price, USD (per share, or per token when cgUnit is 'token')
+  /** 'token' when CoinGecko quotes this token per on-chain token rather than per share (learned hourly). */
+  cgUnit?: 'token';
   v24: number | null;    // CoinGecko 24h volume, USD
   liq: number | null;    // GeckoTerminal top-pool reserve, USD
   pool: string | null;   // top pool address

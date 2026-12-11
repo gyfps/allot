@@ -4,7 +4,7 @@
 //
 //   node scripts/universe.mjs
 
-import { reference } from './reference.mjs';
+import { reference, cgUnit, cgPerShare } from './reference.mjs';
 import { CG, GT, get, rpc, readJson, writeJson, round, median, sleep } from './lib.mjs';
 
 const ISSUERS = [
@@ -106,6 +106,8 @@ for (let i = 0; i < mints.length; i += 100) {
   });
 }
 
+// Which tokens CoinGecko quotes per token rather than per share, as learned by the survey.
+const UNITS = (await readJson('data/premiums.json', { units: {} })).units ?? {};
 const groups = {};
 for (const c of keep) {
   const m = mk[c.id];
@@ -116,6 +118,7 @@ for (const c of keep) {
     id: c.id, issuer: c.issuer, sym: ({ xStocks: `${c.t}x`, Ondo: `${c.t}on`, Remora: `${c.t}r` })[c.issuer] ?? m.symbol.toUpperCase(),
     mint: c.mint, dec: ch.dec ?? g.dec ?? 0, mult: round(ch.mult ?? 1, 12),
     p: round(m.current_price), v24: round(m.total_volume, 4), liq: round(g.liq, 4), pool: g.pool ?? null, dex: g.dex ?? null,
+    ...(cgUnit(UNITS[c.mint]) === 'token' ? { cgUnit: 'token' } : {}),
     _ch24: m.price_change_percentage_24h, _name: m.name, _img: m.image,
   });
 }
@@ -123,7 +126,7 @@ for (const c of keep) {
 const stocks = [];
 for (const [t, tokens] of Object.entries(groups)) {
   // Per-share reference: multiplier-aware, volume-weighted, stale markets dropped (scripts/reference.mjs).
-  const ref = reference(tokens.map((k) => ({ p: k.p, mult: k.mult, w: k.v24 })));
+  const ref = reference(tokens.map((k) => ({ p: cgPerShare(k.p, k.mult, k.cgUnit), w: k.v24 })));
   const lead = [...tokens].sort((a, b) => (b.v24 ?? 0) - (a.v24 ?? 0))[0];
   const name = lead._name.replace(/\s*\(.*?\)\s*/g, ' ').replace(/\b(xStock|rStock|Tokenized Stock|Backpack Securities)\b/gi, '').replace(/\s+/g, ' ').trim();
   stocks.push({
