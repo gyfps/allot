@@ -93,7 +93,11 @@ try {
     await p.goto(URL); await p.getByText('Cost over fair').waitFor({ timeout: 120_000 });
     await p.locator('.spin').first().waitFor({ state: 'detached', timeout: 120_000 }).catch(() => {});
     await p.screenshot({ path: `${out}/08-mobile.png`, fullPage: true });
-    const wide = await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    await p.getByRole('button', { name: 'Your portfolio' }).click();
+    await p.getByRole('button', { name: 'Open an example wallet' }).click();
+    await p.getByText(/tokenized stocks ·/).waitFor({ timeout: 60_000 }); await p.waitForTimeout(2500);
+    await p.screenshot({ path: `${out}/09-mobile-portfolio.png`, fullPage: true });
+    const wide = await p.evaluate(() => document.documentElement.scrollWidth > 391);
     if (wide) log.push('note page scrolls sideways on mobile');
     await m.close();
   });

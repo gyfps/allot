@@ -353,22 +353,22 @@ function LegsTable({ tickers, byT, norm, weights, color, legOf, refOf, onWeight,
           const s = byT[t], l = legOf(t), best = l?.best;
           return (
             <tr key={t}>
-              <td>
+              <td className="c-stock">
                 <div className="tick">
                   <span className="sw" style={{ background: color(t) }} />
                   <span><b>{t}</b><small title={s.name}>{s.name}</small></span>
                 </div>
               </td>
-              <td className="num">
+              <td className="num c-weight">
                 <input className="weight" type="number" min="0" step="0.5" value={weights[t]} aria-label={`${t} weight`}
                   onChange={(e) => onWeight(t, Math.max(0, Number(e.target.value)))} />
                 <div className="muted small">{(norm[t] * 100).toFixed(1)}%</div>
               </td>
-              <td className="num">
+              <td className="num c-ref">
                 {usd(refOf(s))}
                 <div className="small" style={{ color: (s.ch24 ?? 0) >= 0 ? 'var(--fair)' : 'var(--stop)' }}>{pct(s.ch24)}</div>
               </td>
-              <td>
+              <td className="c-iss">
                 <div className="issuers">
                   {s.tokens.map((k) => {
                     const opt = l?.options.find((o) => o.token.mint === k.mint);
@@ -383,12 +383,12 @@ function LegsTable({ tickers, byT, norm, weights, color, legOf, refOf, onWeight,
                 </div>
                 {best && <div className="muted small">{best.shares.toFixed(4)} {best.token.sym} via {best.route}</div>}
               </td>
-              <td className="num">
+              <td className="num c-prem">
                 {l ? (l.verdict.ok ? <span className={`pill ${tone(best?.premiumBps)}`}>{pctBps(best?.premiumBps)}</span> : <span className="pill stop">held back</span>)
                   : <span className="muted">…</span>}
                 {best && <div className="muted small">{usd(l!.usd)}</div>}
               </td>
-              <td className="num"><button className="btn ghost" aria-label={`Remove ${t}`} onClick={() => onRemove(t)}>×</button></td>
+              <td className="num c-x"><button className="btn ghost" aria-label={`Remove ${t}`} onClick={() => onRemove(t)}>×</button></td>
             </tr>
           );
         })}

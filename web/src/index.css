@@ -192,3 +192,29 @@ button.link:hover { color: var(--fair); }
 /* Grid children may shrink below their content; wide tables scroll inside their panel. */
 .grid > *, .stack > * { min-width: 0; }
 .table-wrap { overflow-x: auto; }
+
+/* ── Phones ─────────────────────────────────────────────── */
+@media (max-width: 640px) {
+  .app { padding: 0 14px 56px; }
+  .top { flex-wrap: wrap; gap: 10px 12px; padding: 12px 0 10px; margin-bottom: 20px; }
+  .top nav { order: 3; width: 100%; margin-left: 0; }
+  .top nav button { flex: 1; padding: 8px 6px; }
+  .top .session { display: none; }
+  .alloc { height: 54px; }
+  .alloc .seg { padding: 6px; }
+  .alloc .seg .notch { display: none; }
+  table.legs thead { display: none; }
+  table.legs, table.legs tbody { display: block; }
+  table.legs tr {
+    display: grid; grid-template-columns: 1fr auto auto; grid-template-areas: "stock prem x" "weight ref ref" "iss iss iss";
+    gap: 6px 10px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line-2);
+  }
+  table.legs td { display: block; padding: 0; border: 0; }
+  table.legs td.c-stock { grid-area: stock; }
+  table.legs td.c-prem { grid-area: prem; }
+  table.legs td.c-x { grid-area: x; }
+  table.legs td.c-weight { grid-area: weight; text-align: left; display: flex; align-items: center; gap: 8px; }
+  table.legs td.c-ref { grid-area: ref; display: flex; gap: 8px; justify-content: flex-end; align-items: baseline; }
+  table.legs td.c-iss { grid-area: iss; }
+  .table-wrap { overflow: visible; }
+}
