@@ -41,7 +41,10 @@ export function splitAmount(usd: number, w: Weights): Record<string, number> {
 }
 
 /** Tokens of a stock that can be traded: they have a Solana pool. */
-export const tradable = (s: Stock) => s.tokens.filter((k) => k.pool && (k.liq ?? 0) > 0);
+/** Ondo's tokens have no AMM pool; market makers quote them through Jupiter's RFQ (JupiterZ). */
+export const rfqOnly = (k: Token) => k.issuer === 'Ondo';
+export const canTrade = (k: Token) => (!!k.pool && (k.liq ?? 0) > 0) || (rfqOnly(k) && (k.v24 ?? 0) > 0);
+export const tradable = (s: Stock) => s.tokens.filter(canTrade);
 
 /** Shares bought for `raw` on-chain units of a token, honouring its scaled-UI multiplier. */
 export const shares = (raw: bigint | number, k: Pick<Token, 'dec' | 'mult'>) => (Number(raw) / 10 ** k.dec) * (k.mult || 1);

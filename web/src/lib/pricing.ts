@@ -6,6 +6,7 @@ import { bestQuote, check, priceQuote, type Guard, type LegQuote, type Verdict }
 import { impactPct, order, routeLabel, SOL, USDC, type Order } from './jupiter';
 import type { Stock, Token } from './types';
 import { tradable } from './basket';
+import { reference } from './reference';
 
 export type Pay = 'USDC' | 'SOL';
 export const payMint = (p: Pay) => (p === 'USDC' ? USDC : SOL);
@@ -23,20 +24,13 @@ export interface Leg {
   verdict: Verdict;
 }
 
-const median = (xs: number[]) => {
-  const s = [...xs].sort((a, b) => a - b), m = s.length >> 1;
-  return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null;
-};
-
 /**
- * The stock's CoinGecko reference: the median of its issuers' live CoinGecko prices, ignoring any
- * more than 25% away from the rest (a stale market). Falls back to the data job's value.
+ * The stock's per-share CoinGecko reference from its issuers' live CoinGecko prices (see
+ * reference.ts for how multipliers and stale markets are handled). Falls back to the data job's value.
  */
 export function refPrice(s: Stock, live: Record<string, number>): number | null {
-  const ps = s.tokens.map((k) => live[k.id]).filter((x): x is number => !!x);
-  const m0 = median(ps);
-  if (m0 == null) return s.ref;
-  return median(ps.filter((p) => Math.abs(p / m0 - 1) < 0.25));
+  const pts = s.tokens.filter((k) => live[k.id]).map((k) => ({ p: live[k.id], mult: k.mult, w: k.v24 ?? 0 }));
+  return reference(pts) ?? s.ref;
 }
 
 /** Input amount in on-chain units for a dollar amount. */

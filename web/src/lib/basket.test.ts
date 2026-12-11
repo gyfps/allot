@@ -151,3 +151,30 @@ describe('US session', () => {
     expect(nextOpen(new Date('2026-12-12T15:00:00Z')).toISOString()).toBe('2026-12-14T14:30:00.000Z');
   });
 });
+
+import { reference, weightedMedian } from './reference';
+import { canTrade } from './basket';
+
+describe('CoinGecko reference', () => {
+  it('is the volume-weighted median', () => {
+    expect(weightedMedian([{ v: 10, w: 1 }, { v: 11, w: 100 }, { v: 12, w: 1 }])).toBe(11);
+    // A thin market at a different price does not move the reference.
+    expect(reference([{ p: 340.9, w: 900_000 }, { p: 341.3, w: 4_400_000 }, { p: 339.9, w: 16_000 }])).toBe(341.3);
+  });
+  it('ignores a stale market far from the rest', () => {
+    expect(reference([{ p: 127.95, w: 11e6 }, { p: 128.08, w: 2e6 }, { p: 182.47, w: 0 }, { p: 127.77, w: 1e6 }])).toBe(127.95);
+  });
+  it('is null without prices', () => {
+    expect(reference([])).toBeNull();
+  });
+});
+
+describe('what can be bought', () => {
+  const k = (o: object) => ({ id: 'x', issuer: 'xStocks', sym: 'X', mint: 'm', dec: 8, mult: 1, p: 1, v24: 0, liq: 0, pool: null, dex: null, ...o }) as never;
+  it('needs a pool with liquidity, except Ondo which market makers quote by RFQ', () => {
+    expect(canTrade(k({ pool: 'p', liq: 1000 }))).toBe(true);
+    expect(canTrade(k({ pool: 'p', liq: 0 }))).toBe(false);
+    expect(canTrade(k({ issuer: 'Ondo', v24: 5e5 }))).toBe(true);
+    expect(canTrade(k({ issuer: 'Ondo', v24: 0 }))).toBe(false);
+  });
+});

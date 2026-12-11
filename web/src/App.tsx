@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Wallet } from '@wallet-standard/base';
 import {
-  backtest, DEFAULT_GUARD, equalWeights, maxDrawdown, normalize, PRESETS, splitAmount, summarize, tradable,
+  backtest, DEFAULT_GUARD, equalWeights, maxDrawdown, normalize, PRESETS, splitAmount, summarize, tradable, canTrade, rfqOnly,
   type Guard, type Weights,
 } from './lib/basket';
 import { loadHistory, loadPremiums, loadUniverse, livePrices } from './lib/data';
@@ -353,16 +353,16 @@ function LegsTable({ tickers, byT, norm, weights, color, legOf, refOf, onWeight,
               </td>
               <td className="num">
                 {usd(refOf(s))}
-                <div className={`small ${(s.ch24 ?? 0) >= 0 ? '' : ''}`} style={{ color: (s.ch24 ?? 0) >= 0 ? 'var(--fair)' : 'var(--stop)' }}>{pct(s.ch24)}</div>
+                <div className="small" style={{ color: (s.ch24 ?? 0) >= 0 ? 'var(--fair)' : 'var(--stop)' }}>{pct(s.ch24)}</div>
               </td>
               <td>
                 <div className="issuers">
                   {s.tokens.map((k) => {
                     const opt = l?.options.find((o) => o.token.mint === k.mint);
-                    const dead = !k.pool || (l && !opt);
+                    const dead = !canTrade(k) || (l && !opt);
                     return (
                       <span key={k.mint} className={`iss ${best?.token.mint === k.mint ? 'pick' : ''} ${dead ? 'dead' : ''}`}
-                        title={`${k.sym} by ${k.issuer}${k.liq ? ` · pool ${usdShort(k.liq)}` : ' · no pool'}${opt ? ` · ${pctBps(opt.premiumBps)} via ${opt.route}` : ''}`}>
+                        title={`${k.sym} by ${k.issuer}${k.liq ? ` · pool ${usdShort(k.liq)}` : rfqOnly(k) ? ' · quoted by market makers (RFQ)' : ' · no pool'}${opt ? ` · ${pctBps(opt.premiumBps)} via ${opt.route}` : ''}`}>
                         {k.issuer}{opt && best?.token.mint !== k.mint ? ` ${pctBps(opt.premiumBps, 1)}` : ''}
                       </span>
                     );

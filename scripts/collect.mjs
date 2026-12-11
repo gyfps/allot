@@ -5,6 +5,7 @@
 //
 //   node scripts/collect.mjs
 
+import { reference } from './reference.mjs';
 import { CG, JUP, USDC, get, readJson, writeJson, round, median, sleep } from './lib.mjs';
 
 const U = await readJson('data/universe.json', null);
@@ -35,13 +36,12 @@ const P = await readJson('data/premiums.json', { series: {} });
 const ts = Math.floor(Date.now() / 1000);
 let n = 0;
 for (const s of U.stocks) {
-  // Today's reference: median of the issuers' CoinGecko prices, outliers (>25% off) dropped.
-  const ps = s.tokens.map((k) => px[k.id]?.usd).filter(Boolean);
-  const r0 = median(ps);
-  const ref = median(ps.filter((p) => Math.abs(p / r0 - 1) < 0.25));
+  // Today's per-share reference from the issuers' CoinGecko prices (scripts/reference.mjs).
+  const ref = reference(s.tokens.filter((k) => px[k.id]?.usd).map((k) => ({ p: px[k.id].usd, mult: k.mult, w: k.v24 })));
   if (!ref) continue;
   for (const k of s.tokens) {
-    if (!k.pool) continue;
+    // AMM pool, or Ondo (quoted by RFQ market makers, no pool) — same rule as the app's canTrade().
+    if (!((k.pool && k.liq > 0) || (k.issuer === 'Ondo' && k.v24 > 0))) continue;
     const unit = (raw) => (Number(raw) / 10 ** k.dec) * (k.mult || 1);
     const bought = await out(USDC, k.mint, BigInt(SIZE * 1e6));
     await sleep(1100);

@@ -4,6 +4,7 @@
 //
 //   node scripts/universe.mjs
 
+import { reference } from './reference.mjs';
 import { CG, GT, get, rpc, readJson, writeJson, round, median, sleep } from './lib.mjs';
 
 const ISSUERS = [
@@ -121,10 +122,8 @@ for (const c of keep) {
 
 const stocks = [];
 for (const [t, tokens] of Object.entries(groups)) {
-  // Drop prices that disagree with the group by more than 25% (a stale or broken market).
-  const ref0 = median(tokens.map((k) => k.p));
-  const ok = tokens.filter((k) => Math.abs(k.p / ref0 - 1) < 0.25);
-  const ref = median(ok.map((k) => k.p));
+  // Per-share reference: multiplier-aware, volume-weighted, stale markets dropped (scripts/reference.mjs).
+  const ref = reference(tokens.map((k) => ({ p: k.p, mult: k.mult, w: k.v24 })));
   const lead = [...tokens].sort((a, b) => (b.v24 ?? 0) - (a.v24 ?? 0))[0];
   const name = lead._name.replace(/\s*\(.*?\)\s*/g, ' ').replace(/\b(xStock|rStock|Tokenized Stock|Backpack Securities)\b/gi, '').replace(/\s+/g, ' ').trim();
   stocks.push({
