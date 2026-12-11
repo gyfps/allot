@@ -51,6 +51,14 @@ const priced = () => page.getByText('Cost over fair').waitFor({ timeout: 120_000
 const settled = () => page.locator('.spin').first().waitFor({ state: 'detached', timeout: 120_000 }).catch(() => {});
 
 let fail = false;
+// Social card, rendered from e2e/og.html.
+{
+  const og = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
+  await og.goto(new globalThis.URL('./og.html', import.meta.url).href);
+  await og.evaluate(() => document.fonts.ready);
+  await og.screenshot({ path: `${out}/og.png` });
+  await og.close();
+}
 try {
   await step('load', async () => { await page.goto(URL); await page.getByText('A basket of US stocks on Solana').waitFor({ timeout: 60_000 }); });
   await step('price the first basket', async () => { await priced(); await settled(); await shot('01-mag7'); });
