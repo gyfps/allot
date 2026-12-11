@@ -161,8 +161,9 @@ const price = page.getByRole('button', { name: 'Price the trades' });
 if (await price.count()) {
   await price.click();
   await cap('One click prices the trades that bring it back to the basket: <b>sells first</b>, then buys with what they raise.');
-  await page.getByRole('button', { name: /Sell|Buy/ }).first().waitFor({ timeout: 120_000 }).catch(() => {});
-  await wait(7000);
+  await wait(2500);
+  await page.getByRole('button', { name: /^\d · (Sell|Buy) \d/ }).first().waitFor({ timeout: 120_000 }).catch(() => {});
+  await ring('aside'); await wait(5500);
 }
 
 mark('end');
