@@ -218,3 +218,10 @@ button.link:hover { color: var(--fair); }
   table.legs td.c-iss { grid-area: iss; }
   .table-wrap { overflow: visible; }
 }
+
+/* One column: basket, then the order, then the back-test. */
+@media (max-width: 980px) {
+  .grid > .stack { display: contents; }
+  .grid > .stack > .bt { order: 2; }
+  .grid > aside { order: 1; position: static; }
+}

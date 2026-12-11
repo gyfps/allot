@@ -140,7 +140,7 @@ for (const [t, tokens] of Object.entries(groups)) {
   const lead = [...tokens].sort((a, b) => (b.v24 ?? 0) - (a.v24 ?? 0))[0];
   const name = lead._name.replace(/\s*\(.*?\)\s*/g, ' ').replace(/\b(xStock|rStock|Tokenized Stock|Backpack Securities)\b/gi, '').replace(/\s+/g, ' ').trim();
   stocks.push({
-    t, name, kind: ETF.test(lead._name) ? 'etf' : 'stock', ref: round(ref), rwa: round(R?.p), rwaId: R?.id, ch24: round(lead._ch24, 4), img: lead._img,
+    t, name: R?.name || name, kind: R?.type === 'etf' || ETF.test(lead._name) ? 'etf' : 'stock', ref: round(ref), rwa: round(R?.p), rwaId: R?.id, ch24: round(lead._ch24, 4), img: lead._img,
     tokens: tokens.sort((a, b) => (b.liq ?? 0) - (a.liq ?? 0)).map(({ _ch24, _name, _img, ...k }) => k),
   });
 }

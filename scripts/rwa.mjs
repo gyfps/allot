@@ -10,7 +10,7 @@ export async function rwaPrices() {
     catch (e) { console.warn('  rwas/markets', e.message); break; }
     for (const r of rows) {
       const t = r.symbol?.toUpperCase(), p = r.tokenized_market_data?.current_price;
-      if (t && p > 0 && !out[t]) out[t] = { id: r.id, p };
+      if (t && p > 0 && !out[t]) out[t] = { id: r.id, p, name: r.name, type: r.asset_type };
     }
     if (rows.length < 250) break;
     await sleep(1500);

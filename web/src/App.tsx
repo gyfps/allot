@@ -429,7 +429,7 @@ function Backtest({ H, norm, amount }: { H: History | null; norm: Weights; amoun
   const dd = maxDrawdown(r.points) * 100;
   const spyRet = spy?.points.length ? (spy.points.at(-1)!.value / base - 1) * 100 : null;
   return (
-    <section className="panel" aria-labelledby="bt-h">
+    <section className="panel bt" aria-labelledby="bt-h">
       <header>
         <h2 id="bt-h">If you had bought this basket on {new Date(r.start! * 1000).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}</h2>
         <p>Daily closes of the tokens on CoinGecko, bought once and held, no fees. Starts when every stock in the basket has a price.</p>
