@@ -68,16 +68,17 @@ jobs:
           git commit -qm "data survey $(date -u +%FT%H:%MZ)"
           for i in 1 2 3; do git pull -q --rebase -X theirs origin main && git push -q && exit 0; sleep 5; done
           exit 1
-      # GitHub's hourly schedule can lag or skip on a new repository. Until it is firing, each manual
-      # run starts the next one about an hour after it began (dispatches made with GITHUB_TOKEN do run).
-      - name: Next run, if the schedule is not firing
-        if: always() && github.event_name == 'workflow_dispatch'
+      # GitHub's hourly schedule lags and skips on this repository, so every run also starts the next
+      # one, about an hour after it began, unless another run is already waiting or running.
+      - name: Next run
+        if: always()
         env:
           GH_TOKEN: ${{ github.token }}
           STARTED: ${{ github.run_started_at }}
         run: |
-          last=$(gh api "repos/${{ github.repository }}/actions/workflows/data.yml/runs?event=schedule&per_page=1" --jq '.workflow_runs[0].created_at // ""')
-          if [ -n "$last" ] && [ $(( $(date +%s) - $(date -d "$last" +%s) )) -lt 7200 ]; then echo "schedule is firing"; exit 0; fi
           wait=$(( 3300 - ( $(date +%s) - $(date -d "$STARTED" +%s) ) ))
           [ $wait -gt 0 ] && sleep $wait
+          others=$(gh api "repos/${{ github.repository }}/actions/workflows/data.yml/runs?per_page=10" \
+            --jq "[.workflow_runs[] | select(.id != ${{ github.run_id }} and (.status == \"queued\" or .status == \"in_progress\" or .status == \"waiting\" or .status == \"pending\"))] | length")
+          if [ "$others" -gt 0 ]; then echo "another run is already lined up"; exit 0; fi
           gh api -X POST "repos/${{ github.repository }}/actions/workflows/data.yml/dispatches" -f ref=main
