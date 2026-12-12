@@ -2,11 +2,11 @@
 
 **Buy a basket of US stocks on Solana at fair prices, and keep it balanced.**
 
-Live app: **https://gyfps.github.io/allot/** · Demo video: _(link)_ · Built for the CoinGecko × Superteam *Long Tail* hackathon, Trading & Financial Markets track.
+Live app: **https://gyfps.github.io/allot/** · Demo video (2:15): **https://x.com/edklwdjagio/status/2131720046934434096** · Built for the CoinGecko × Superteam *Long Tail* hackathon, Trading & Financial Markets track.
 
 Apple, NVIDIA, the S&P 500 and 250 more US stocks and ETFs now trade on Solana as tokens, but each one comes from three or four issuers (xStocks, Ondo, Backpack, Remora), each with its own market, depth and premium. Buying "a bit of the Magnificent 7" means seven swaps, seven guesses about which token is cheapest, and no idea whether you paid a fair price. Allot does it as one order:
 
-1. **Pick a basket.** Start from a set (Magnificent 7, Chips, Index core, Dividend payers, Crypto economy) or add any of the 257 stocks, and set weights. The allocation bar shows the mix.
+1. **Pick a basket.** Start from a set (Magnificent 7, Chips, Index core, Dividend payers, Crypto economy) or add any of the 250-plus stocks, and set weights. The allocation bar shows the mix.
 2. **Each leg is priced against every issuer.** For every stock, Allot asks Jupiter for a real quote on each issuer's token and keeps the cheapest price *per share* after fees and price impact.
 3. **Every price is checked against CoinGecko.** A leg more than 1.5% above CoinGecko's price, or moving its pool more than 1%, is held back and its money stays in your wallet. You see the whole order's cost over fair value before you sign.
 4. **One signature.** All legs go to the wallet in one prompt (Wallet Standard `signTransaction` with several transactions) and are executed through Jupiter. The receipt shows the price each leg got against CoinGecko.
