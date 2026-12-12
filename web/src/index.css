@@ -44,6 +44,9 @@ a { color: inherit; }
 }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
 .brand b { font: 700 22px/1 var(--cond); letter-spacing: -0.01em; }
+.wordmark { font: 700 28px/1 var(--cond); letter-spacing: -0.02em; color: var(--ink); display: inline-flex; align-items: baseline; }
+.wordmark i { display: inline-block; width: 0.199em; height: 0.74em; background: var(--ink); margin: 0 0.061em; }
+.wordmark i.l2 { height: 0.525em; background: var(--fair); } /* the second l, cut to x-height */
 .brand span { color: var(--ink-3); font-size: 13px; }
 .top nav { display: flex; gap: 4px; margin-left: 12px; }
 .top nav button {

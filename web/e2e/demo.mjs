@@ -59,10 +59,10 @@ const OVERLAY = `
   #demo-card{position:fixed;inset:0;z-index:100000;background:#EDF0F4;display:grid;place-items:center;text-align:center;color:#0E1726}
   #demo-card h1{font:700 76px/1.02 'IBM Plex Sans Condensed',sans-serif;letter-spacing:-.02em;margin:0 0 22px;max-width:1100px}
   #demo-card p{font:500 30px/1.4 'IBM Plex Sans',sans-serif;color:#3A4659;margin:0}
-  #demo-card .m{display:inline-flex;gap:14px;align-items:center;font:700 40px/1 'IBM Plex Sans Condensed';margin-bottom:36px}
-  #demo-card svg{width:56px;height:56px}
+  #demo-card .m{font-size:64px;margin-bottom:36px}
+  .wm{font:700 1em/1 'IBM Plex Sans Condensed',sans-serif;letter-spacing:-.02em;display:inline-flex;align-items:baseline;color:#0E1726}.wm i{display:inline-block;width:.199em;height:.74em;background:#0E1726;margin:0 .061em}.wm i.g{height:.525em;background:#157F59}
 `;
-const MARK = '<svg viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0E1726"/><rect x="10" y="24" width="16" height="16" rx="3" fill="#2F6FED"/><rect x="28" y="24" width="11" height="16" rx="3" fill="#1C9A6C"/><rect x="41" y="24" width="7" height="16" rx="3" fill="#E2A229"/><rect x="50" y="24" width="4" height="16" rx="2" fill="#E0533D"/></svg>';
+const MARK = '<span class="wm">a<i></i><i class="g"></i>ot</span>';
 const setup = () => page.addStyleTag({ content: OVERLAY });
 const captions = []; // [wall-clock seconds, html | null]
 const cap = async (html) => { captions.push([Date.now() / 1000, html ?? null]); };
@@ -85,7 +85,7 @@ const settled = () => page.locator('.spin').first().waitFor({ state: 'detached',
 await page.goto(SITE);
 await page.getByText('A basket of US stocks on Solana').waitFor({ timeout: 60_000 });
 await setup();
-await card(`<div><div class="m">${MARK}Allot</div><h1>A basket of US stocks on Solana, at fair prices.</h1><p>Cheapest issuer for every stock · checked against CoinGecko · one signature</p></div>`);
+await card(`<div><div class="m">${MARK}</div><h1>A basket of US stocks on Solana, at fair prices.</h1><p>Cheapest issuer for every stock · checked against CoinGecko · one signature</p></div>`);
 await priced(); await settled();
 
 await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 90, maxWidth: 1920, maxHeight: 1080, everyNthFrame: 1 });
@@ -176,7 +176,7 @@ if (await price.count()) {
 
 mark('end');
 await cap('Prices and history from the <b>CoinGecko API</b> · swaps through <b>Jupiter</b> on Solana'); await ring(null);
-await card(`<div><div class="m">${MARK}Allot</div><h1>gyfps.github.io/allot</h1><p>Prices and history: CoinGecko API · Swaps: Jupiter · Open source: github.com/gyfps/allot</p></div>`);
+await card(`<div><div class="m">${MARK}</div><h1>gyfps.github.io/allot</h1><p>Prices and history: CoinGecko API · Swaps: Jupiter · Open source: github.com/gyfps/allot</p></div>`);
 await wait(5000);
 mark('done');
 

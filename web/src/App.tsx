@@ -157,8 +157,7 @@ export default function App() {
     <div className="app">
       <div className="top">
         <a className="brand" href="./" aria-label="Allot home">
-          <Mark />
-          <b>Allot</b>
+          <Wordmark />
         </a>
         <nav aria-label="Sections">
           <button aria-current={tab === 'build' ? 'page' : undefined} onClick={() => setTab('build')}>Build a basket</button>
@@ -301,15 +300,13 @@ function scaled(w: Weights): Weights {
 
 function alertLater(msg: string) { setTimeout(() => window.alert(msg), 0); }
 
-export function Mark({ size = 26 }: { size?: number }) {
+/**
+ * The wordmark: "allot" where the two l's are two bars of unequal height, an allocation being set.
+ * Drawn with the page's own type, so it stays sharp at any size.
+ */
+export function Wordmark() {
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-      <rect width="64" height="64" rx="14" fill="#0E1726" />
-      <rect x="10" y="24" width="16" height="16" rx="3" fill="#2F6FED" />
-      <rect x="28" y="24" width="11" height="16" rx="3" fill="#1C9A6C" />
-      <rect x="41" y="24" width="7" height="16" rx="3" fill="#E2A229" />
-      <rect x="50" y="24" width="4" height="16" rx="2" fill="#E0533D" />
-    </svg>
+    <span className="wordmark" aria-hidden="true">a<i className="l1" /><i className="l2" />ot</span>
   );
 }
 
