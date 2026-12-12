@@ -1,0 +1,13 @@
+0.0s title
+4.5s problem
+11.0s basket
+30.3s order
+37.3s bigger
+held back at 50k: 0
+51.5s backtest
+58.9s survey
+67.3s buy
+sign requests: 7
+97.3s portfolio
+125.7s end
+130.7s done
