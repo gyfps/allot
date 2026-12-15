@@ -31,6 +31,16 @@ It also shows what the market is doing: an hourly check of real Jupiter quotes a
 - Open **Your portfolio → Open an example wallet**: a real Solana wallet holding 11 tokenized stocks (13 tokens), read-only, with its drift and the rebalancing trades priced live.
 - To buy for real you need a Solana wallet (Phantom, Solflare, Backpack, Jupiter) with USDC or SOL. Tokenized stocks are not offered to US persons; check your issuer's terms.
 
+## How it meets the judging criteria
+
+| Criterion | In Allot |
+|---|---|
+| Usefulness | Buying "a bit of the Magnificent 7" on Solana is seven swaps across three or four issuers each. Allot makes it one order at the cheapest issuer per stock, checked against a fair price, and then keeps the basket balanced. |
+| CoinGecko data at work | CoinGecko is the fair price for every leg (per-share, with the issuers' unit quirks handled), the guard that holds back an expensive leg, the stale-price check, the RWA aggregate that settles disagreeing issuers, and the year of daily closes behind the back-test. |
+| Execution | Live, keyless page; real Jupiter quotes for every leg and issuer; 37 unit tests on every number; an hourly survey in GitHub Actions of what a $100 buy and sell really costs for each tokenized stock. |
+| Solana integration | Tokenized stocks are Token-2022 mints; the dividend multiplier is read from each mint on chain; all legs are signed in one wallet prompt and executed through Jupiter; any wallet's holdings are read and valued for rebalancing. |
+| Design and demo | One screen for the basket, one for the portfolio; every held-back leg says why; baskets travel in the link; works on a phone; 2:15 demo linked above. |
+
 ## How it fits together
 
 ```mermaid
